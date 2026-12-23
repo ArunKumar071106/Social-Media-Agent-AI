@@ -45,6 +45,7 @@ def public_config():
         "dev_login": s.dev_login_enabled,
         "linkedin": s.linkedin_enabled,
         "find_links": search.available(),
+        "create_images": s.can_create_images,
         "privacy_policy_url": s.privacy_policy_url,
         "platforms": specs_json(),
     }

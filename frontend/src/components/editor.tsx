@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { lines } from "@/lib/format";
+import { useSession } from "@/lib/session";
 import type { Content, Media, PlatformSpec, Variant } from "@/lib/types";
 import { Button, INPUT, Labeled, Notice, useAction } from "./ui";
 
@@ -26,7 +27,7 @@ function Improve({ label, value, ask, onChange }: {
       <div className="flex flex-wrap items-center gap-2">
         <input
           aria-label={`Wish for the ${name}`}
-          placeholder="Optional: shorter, friendlier…"
+          placeholder={label === "Hashtags" || label === "Tags" ? "Optional: for startups, local…" : "Optional: shorter, friendlier…"}
           className={`${INPUT} min-w-40 flex-1`}
           maxLength={500}
           value={wish}
@@ -70,13 +71,60 @@ function Improve({ label, value, ask, onChange }: {
   );
 }
 
-export function MediaView({ media }: { media: Media }) {
+const isImage = (m: Media) => m.content_type.startsWith("image/");
+
+export function MediaView({ media, small = false }: { media: Media; small?: boolean }) {
   const src = `/api/media/${media.id}`;
-  return media.content_type.startsWith("video/") ? (
-    <video src={src} controls className="max-h-80 rounded-md" />
-  ) : (
+  const size = small ? "max-h-40 rounded-md" : "max-h-80 rounded-md";
+  return isImage(media) ? (
     // eslint-disable-next-line @next/next/no-img-element -- private, per-user files cannot go through the optimiser
-    <img src={src} alt={media.filename} className="max-h-80 rounded-md" />
+    <img src={src} alt={media.alt || media.filename} className={size} />
+  ) : (
+    <video src={src} controls className={size} />
+  );
+}
+
+/** One attached file with its alt text, which is part of what gets approved. */
+function MediaItem({ media, text, onChange, onRemove }: {
+  media: Media;
+  text: string;
+  onChange: (alt: string) => void;
+  onRemove: () => void;
+}) {
+  const { busy, error, run } = useAction();
+  return (
+    <li className="space-y-3 rounded-md border border-line p-4">
+      <MediaView media={media} small />
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        <span className="wrap-anywhere">{media.filename}</span>
+        {media.ai && <span className="text-muted">Made with AI</span>}
+        <button type="button" className="font-semibold text-bad" onClick={onRemove}>
+          Remove
+        </button>
+      </div>
+      {isImage(media) && (
+        <>
+          <Labeled label="Alt text" help="Read aloud to people who cannot see the image.">
+            <textarea
+              className={INPUT}
+              rows={2}
+              maxLength={1000}
+              value={media.alt ?? ""}
+              onChange={(e) => onChange(e.target.value)}
+            />
+          </Labeled>
+          <Button
+            disabled={busy}
+            onClick={() =>
+              run(async () => onChange((await api<{ alt: string }>("POST", `/media/${media.id}/alt-text`, { text })).alt))
+            }
+          >
+            {busy ? "Looking at the image…" : "Suggest alt text"}
+          </Button>
+          {error && <Notice tone="bad">{error}</Notice>}
+        </>
+      )}
+    </li>
   );
 }
 
@@ -102,13 +150,24 @@ export function Editor({
     ),
   );
   const [media, setMedia] = useState(variant.media);
+  const { config } = useSession();
+  const creating = useAction();
+  const setAlt = (id: string, alt: string) => setMedia((all) => all.map((m) => (m.id === id ? { ...m, alt } : m)));
+  const create = () =>
+    creating.run(async () => {
+      const text = draft.text.slice(0, 10000);
+      const made = await api<Media>("POST", `/variants/${variant.id}/image`, { brief: draft.visual_brief, text });
+      setMedia((m) => [...m, made]);
+      const { alt } = await api<{ alt: string }>("POST", `/media/${made.id}/alt-text`, { text });
+      setAlt(made.id, alt);
+    });
   const { busy, error, run } = useAction();
   const written = (): Content =>
     Object.fromEntries(spec.fields.map((f) => [f.key, f.kind === "list" ? lines(draft[f.key]) : draft[f.key]]));
   const save = () =>
     run(async () => {
       const content = written();
-      const body = { content, media_ids: media.map((m) => m.id), content_hash: variant.content_hash };
+      const body = { content, media: media.map((m) => ({ id: m.id, alt: m.alt ?? "" })), content_hash: variant.content_hash };
       await api("PUT", `/variants/${variant.id}`, body);
       await onSaved();
       onClose();
@@ -172,24 +231,32 @@ export function Editor({
             }}
           />
         </Labeled>
-        <ul className="mt-2 space-y-1 text-sm">
+        {config.create_images && spec.creates_images && (
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <Button disabled={creating.busy || (draft.visual_brief ?? "").trim().length < 10} onClick={create}>
+              {creating.busy ? "Creating…" : "Create image"}
+            </Button>
+            <p className="text-sm text-muted">
+              Made with AI from the visual brief above. {!config.demo_ai && "Google charges for each image."}
+            </p>
+          </div>
+        )}
+        {creating.error && <Notice tone="bad">{creating.error}</Notice>}
+        <ul className="mt-3 space-y-3">
           {media.map((m) => (
-            <li key={m.id} className="flex items-center gap-3">
-              {m.filename}
-              <button
-                type="button"
-                className="font-semibold text-bad"
-                onClick={() => setMedia(media.filter((x) => x.id !== m.id))}
-              >
-                Remove
-              </button>
-            </li>
+            <MediaItem
+              key={m.id}
+              media={m}
+              text={draft.text.slice(0, 10000)}
+              onChange={(alt) => setAlt(m.id, alt)}
+              onRemove={() => setMedia((all) => all.filter((x) => x.id !== m.id))}
+            />
           ))}
         </ul>
       </div>
       {error && <Notice tone="bad">{error}</Notice>}
       <div className="flex gap-2">
-        <Button tone="primary" type="submit" disabled={busy}>
+        <Button tone="primary" type="submit" disabled={busy || creating.busy}>
           Save changes
         </Button>
         <Button onClick={onClose}>Discard</Button>

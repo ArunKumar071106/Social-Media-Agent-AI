@@ -39,14 +39,14 @@ def test_media_from_another_brand_cannot_be_attached(world):
     v = world.item()["variants"][0]
     other = world.add_brand("Second brand", "owner@example.com")
     asset = world.owner.post(f"/api/brands/{other}/media", files={"file": ("a.png", PNG)}).json()
-    body = {"content": v["content"], "content_hash": v["content_hash"], "media_ids": [asset["id"]]}
+    body = {"content": v["content"], "content_hash": v["content_hash"], "media": [{"id": asset["id"]}]}
     assert world.owner.put(f"/api/variants/{v['id']}", json=body).status_code == 422
 
 
 def test_attaching_media_voids_approval(world):
     v = world.approve(world.item()["variants"][0]).json()
     asset = world.owner.post(f"/api/brands/{world.brand_id}/media", files={"file": ("a.png", PNG)}).json()
-    body = {"content": v["content"], "content_hash": v["content_hash"], "media_ids": [asset["id"]]}
+    body = {"content": v["content"], "content_hash": v["content_hash"], "media": [{"id": asset["id"]}]}
     assert world.owner.put(f"/api/variants/{v['id']}", json=body).json()["status"] == "in_review"
 
 

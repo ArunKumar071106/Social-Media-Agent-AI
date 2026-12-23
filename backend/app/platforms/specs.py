@@ -23,6 +23,8 @@ class PlatformSpec:
     guidance: str
     fields: tuple[Field, ...]
     media_note: str = ""
+    # Aspect ratio for created images. Empty: the platform needs a video instead.
+    image_shape: str = ""
     # Local weekday (Mon=0) and hour. General starting points, not audience data.
     default_slots: tuple[tuple[int, int], ...] = field(default=())
 
@@ -43,6 +45,7 @@ SPECS: dict[str, PlatformSpec] = {
                 BRIEF,
             ),
             media_note="Instagram needs an image or video before a real post can go out.",
+            image_shape="4:5",
             default_slots=((1, 11), (2, 18), (4, 12)),
         ),
         PlatformSpec(
@@ -55,6 +58,7 @@ SPECS: dict[str, PlatformSpec] = {
                 Field("hashtags", "Hashtags", "list", required=False, suggested_items=5),
                 BRIEF,
             ),
+            image_shape="1:1",
             default_slots=((1, 10), (2, 12), (3, 9)),
         ),
         PlatformSpec(
@@ -66,6 +70,7 @@ SPECS: dict[str, PlatformSpec] = {
                 Field("hashtags", "Hashtags", "list", required=False, suggested_items=3),
                 BRIEF,
             ),
+            image_shape="1:1",
             default_slots=((1, 13), (3, 13), (4, 11)),
         ),
         PlatformSpec(
@@ -77,6 +82,7 @@ SPECS: dict[str, PlatformSpec] = {
                 Field("hashtags", "Hashtags", "list", required=False, suggested_items=2),
                 BRIEF,
             ),
+            image_shape="16:9",
             default_slots=((0, 9), (2, 12), (3, 17)),
         ),
         PlatformSpec(
@@ -128,6 +134,7 @@ def specs_json() -> list[dict]:
             "key": s.key,
             "label": s.label,
             "media_note": s.media_note,
+            "creates_images": bool(s.image_shape),
             "fields": [asdict(f) for f in s.fields],
         }
         for s in SPECS.values()

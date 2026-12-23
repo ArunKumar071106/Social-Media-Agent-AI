@@ -8,7 +8,8 @@ const config: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
   // Media uploads pass through here. Keep this above the API's MAX_UPLOAD_MB (50).
-  experimental: { proxyClientMaxBodySize: "64mb" },
+  // Creating an image can take longer than the default 30 seconds.
+  experimental: { proxyClientMaxBodySize: "64mb", proxyTimeout: 200_000 },
   rewrites: async () => [{ source: "/api/:path*", destination: `${backend}/api/:path*` }],
   headers: async () => [
     {

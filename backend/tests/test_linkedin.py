@@ -146,7 +146,11 @@ def test_image_is_the_approved_one(world, tmp_path):
     v = world.item(platforms=["linkedin"])["variants"][0]
     media = f"/api/brands/{world.brand_id}/media"
     asset = world.owner.post(media, files={"file": ("a.png", PNG)}).json()
-    body = {"content": v["content"], "content_hash": v["content_hash"], "media_ids": [asset["id"]]}
+    body = {
+        "content": v["content"],
+        "content_hash": v["content_hash"],
+        "media": [{"id": asset["id"], "alt": "A chart"}],
+    }
     v = world.approve(world.owner.put(f"/api/variants/{v['id']}", json=body).json()).json()
     file = tmp_path / str(world.brand_id) / asset["id"]
     file.write_bytes(PNG + b"swapped")
@@ -158,14 +162,14 @@ def test_image_is_the_approved_one(world, tmp_path):
     State.mode = "ok"
     assert go(world, v) == "published"
     assert State.uploads == {"urn:li:image:1": PNG}
-    assert State.posts[0]["content"]["media"]["id"] == "urn:li:image:1"
+    assert State.posts[0]["content"]["media"] == {"id": "urn:li:image:1", "altText": "A chart"}
 
 
 def test_unsupported_media_is_stopped_at_approval(world):
     v = world.item(platforms=["linkedin"])["variants"][0]
     mp4 = b"\0\0\0\x18ftypmp42" + b"0" * 32
     asset = world.owner.post(f"/api/brands/{world.brand_id}/media", files={"file": ("a.mp4", mp4)}).json()
-    body = {"content": v["content"], "content_hash": v["content_hash"], "media_ids": [asset["id"]]}
+    body = {"content": v["content"], "content_hash": v["content_hash"], "media": [{"id": asset["id"]}]}
     v = world.owner.put(f"/api/variants/{v['id']}", json=body).json()
     assert v["blocking"] and world.approve(v).status_code == 409
 

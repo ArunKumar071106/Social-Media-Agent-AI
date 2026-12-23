@@ -7,6 +7,7 @@ from typing import Any, Protocol, TypeVar
 from pydantic import BaseModel
 
 T = TypeVar("T", bound=BaseModel)
+Image = tuple[bytes, str]  # the file and its content type
 
 
 class LLMError(RuntimeError):
@@ -56,10 +57,16 @@ def _dump(value: Any) -> str:
 
 
 class LLM(Protocol):
-    def generate(self, prompt: Prompt, schema: type[T], fast: bool = False) -> tuple[T, Usage]: ...
+    def generate(
+        self, prompt: Prompt, schema: type[T], fast: bool = False, image: Image | None = None
+    ) -> tuple[T, Usage]: ...
 
     def read_page(self, prompt: Prompt, url: str) -> tuple[str, Usage]:
         """Notes about one page, or an empty text if the page could not be read."""
+        ...
+
+    def create_image(self, prompt: Prompt, shape: str) -> tuple[bytes, Usage]:
+        """`shape` is an aspect ratio such as 16:9."""
         ...
 
 

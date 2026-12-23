@@ -70,6 +70,10 @@ class ImprovedTags(BaseModel):
     hashtags: list[str]
 
 
+class AltText(BaseModel):
+    alt_text: str
+
+
 class Suggestion(BaseModel):
     change: str
     reason: str

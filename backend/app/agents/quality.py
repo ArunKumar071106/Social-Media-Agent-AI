@@ -41,9 +41,12 @@ def check_rules(platform: str, content: dict, media: list, banned_words: list[st
     if platform == "youtube" and sum(len(t) + 1 for t in content.get("hashtags") or []) > 500:
         found.append(issue("Tags are longer than 500 characters in total"))
     everything = " ".join(" ".join(v) if isinstance(v, list) else str(v) for v in content.values()).lower()
+    everything += " " + " ".join(m.get("alt", "") for m in media).lower()
     for word in banned_words:
         if re.search(rf"(?<!\w){re.escape(word.lower())}(?!\w)", everything):
             found.append(issue(f'Uses the banned phrase "{word}"'))
+    if any(m.get("content_type", "").startswith("image/") and not m.get("alt") for m in media):
+        found.append(issue("An image has no alt text, so people who cannot see it will miss it", "warning"))
     if spec.media_note and not media:
         found.append(issue(spec.media_note, "warning"))
     return found

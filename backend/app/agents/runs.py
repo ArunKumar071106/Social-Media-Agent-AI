@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 
 from app.db import transaction
-from app.llm.base import Prompt, T, Usage, get_llm
+from app.llm.base import Image, Prompt, T, Usage, get_llm
 from app.models import AgentRun, now
 
 
@@ -14,13 +14,18 @@ class MeteredLLM:
         self.llm = get_llm()
         self.usage = Usage()
 
-    def generate(self, prompt: Prompt, schema: type[T], fast: bool = False) -> T:
-        value, usage = self.llm.generate(prompt, schema, fast)
+    def generate(self, prompt: Prompt, schema: type[T], fast: bool = False, image: Image | None = None) -> T:
+        value, usage = self.llm.generate(prompt, schema, fast, image)
         self.usage.add(usage)
         return value
 
     def read_page(self, prompt: Prompt, url: str) -> str:
         value, usage = self.llm.read_page(prompt, url)
+        self.usage.add(usage)
+        return value
+
+    def create_image(self, prompt: Prompt, shape: str) -> bytes:
+        value, usage = self.llm.create_image(prompt, shape)
         self.usage.add(usage)
         return value
 

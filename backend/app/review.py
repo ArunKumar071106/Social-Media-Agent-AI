@@ -24,6 +24,7 @@ from app.models import (
 )
 from app.platforms.specs import SPECS
 from app.publishing.service import valid_approval
+from app.schemas import MediaUse
 
 V = VariantStatus
 EDITABLE = {V.IN_REVIEW, V.APPROVED, V.SCHEDULED, V.REJECTED, V.FAILED}
@@ -62,21 +63,25 @@ def _settle(db: Session, item: ContentItem) -> bool:
     return True
 
 
-def _media(db: Session, variant: ContentVariant, ids: list[uuid.UUID]) -> list[dict]:
+def _media(db: Session, variant: ContentVariant, uses: list[MediaUse]) -> list[dict]:
     result = []
-    for asset_id in dict.fromkeys(ids):
-        asset = db.get(MediaAsset, asset_id)
+    for use in {u.id: u for u in uses}.values():
+        asset = db.get(MediaAsset, use.id)
         if asset is None or asset.brand_id != variant.brand_id:
             raise HTTPException(422, "That media file does not belong to this brand")
         # The checksum is part of what gets approved, not just the file's id.
-        result.append(
-            {
-                "id": str(asset.id),
-                "sha256": asset.sha256,
-                "content_type": asset.content_type,
-                "filename": asset.filename,
-            }
-        )
+        entry = {
+            "id": str(asset.id),
+            "sha256": asset.sha256,
+            "content_type": asset.content_type,
+            "filename": asset.filename,
+        }
+        # Added only when set, so posts from before these existed keep their fingerprint and approval.
+        if use.alt and asset.content_type.startswith("image/"):
+            entry["alt"] = use.alt
+        if asset.ai_generated:
+            entry["ai"] = True
+        result.append(entry)
     return result
 
 
@@ -92,13 +97,13 @@ def clean_content(platform: str, content: dict) -> dict:
     return result
 
 
-def edit(db: Session, user: User, variant: ContentVariant, content: dict, media_ids: list, seen: str) -> None:
+def edit(db: Session, user: User, variant: ContentVariant, content: dict, uses: list[MediaUse], seen: str) -> None:
     item = variant.item
     if item.status in WRITING or variant.status not in EDITABLE:
         raise _refuse(f"This post cannot be edited while it is {variant.status.replace('_', ' ')}")
     if seen != variant.content_hash:
         raise _refuse("Someone changed this post since you opened it. Reload to see the latest version.")
-    content, media = clean_content(variant.platform, content), _media(db, variant, media_ids)
+    content, media = clean_content(variant.platform, content), _media(db, variant, uses)
     if content == variant.content and media == variant.media:
         return
     void_approval(db, variant, V.IN_REVIEW, "edited")

@@ -123,7 +123,7 @@ class LinkedInAdapter:
             done = http.put(target["uploadUrl"], content=data, headers={"Content-Type": media["content_type"]})
             if done.status_code not in (200, 201):
                 raise PublishRejected(_message(done))
-            images.append({"id": target["image"], "altText": ""})
+            images.append({"id": target["image"], "altText": media.get("alt", "")})
         return images
 
     def metrics(self, platform: str, external_id: str, published_at: datetime, account: Account) -> Numbers:

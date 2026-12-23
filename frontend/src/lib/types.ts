@@ -12,6 +12,7 @@ export interface PlatformSpec {
   key: string;
   label: string;
   media_note: string;
+  creates_images: boolean;
   fields: FieldSpec[];
 }
 export interface Config {
@@ -19,6 +20,7 @@ export interface Config {
   google_login: boolean;
   linkedin: boolean;
   find_links: boolean;
+  create_images: boolean;
   privacy_policy_url: string;
   dev_login: boolean;
   platforms: PlatformSpec[];
@@ -103,6 +105,8 @@ export interface Media {
   id: string;
   filename: string;
   content_type: string;
+  alt?: string;
+  ai?: boolean;
 }
 export interface Connection {
   platform: string;

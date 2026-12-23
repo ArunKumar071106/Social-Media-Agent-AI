@@ -48,7 +48,13 @@ function Post({ variant }: { variant: Variant }) {
         <Part label="Images and video">
           <div className="space-y-4">
             {variant.media.map((m) => (
-              <MediaView key={m.id} media={m} />
+              <figure key={m.id}>
+                <MediaView media={m} />
+                <figcaption className="mt-2 max-w-prose text-sm wrap-anywhere text-muted">
+                  {m.ai && <span className="block font-semibold">Made with AI</span>}
+                  {m.content_type.startsWith("image/") && (m.alt ? `Alt text: ${m.alt}` : "No alt text yet")}
+                </figcaption>
+              </figure>
             ))}
           </div>
         </Part>

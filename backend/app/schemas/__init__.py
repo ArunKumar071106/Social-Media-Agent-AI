@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 from urllib.parse import urlsplit
 from zoneinfo import available_timezones
 
-from pydantic import BaseModel, EmailStr, Field, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_validator
 
 from app.models import Role
 from app.platforms.specs import PLATFORMS
@@ -97,11 +97,28 @@ class CampaignCreate(BaseModel):
         return [p for p in PLATFORMS if p in value]
 
 
+class MediaUse(BaseModel):
+    id: uuid.UUID
+    alt: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] = ""
+
+
 class VariantUpdate(BaseModel):
+    # An unknown field is refused, so a page from before an update cannot silently drop the images.
+    model_config = ConfigDict(extra="forbid")
+
     content: dict[str, str | list[str]]
-    media_ids: list[uuid.UUID] = Field(default=[], max_length=10)
+    media: list[MediaUse] = Field(default=[], max_length=10)
     # The version the editor was looking at, so two people cannot overwrite each other.
     content_hash: str
+
+
+class ImageRequest(BaseModel):
+    brief: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=2000)]
+    text: Annotated[str, StringConstraints(strip_whitespace=True, max_length=10_000)] = ""
+
+
+class AltTextRequest(BaseModel):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, max_length=10_000)] = ""
 
 
 class ImproveRequest(BaseModel):

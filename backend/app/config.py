@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     gemini_model: str = "gemini-4-hydrogen"
     gemini_fast_model: str = "gemini-3.8-flash"
+    # Empty turns image creation off. Google charges for every image, and has no free plan for them.
+    gemini_image_model: str = ""
+    max_images_per_day: int = 20  # for each brand
 
     # Finds links for a campaign. Without it, people add links themselves.
     tavily_api_key: str = ""
@@ -78,6 +81,10 @@ class Settings(BaseSettings):
     @property
     def use_gemini(self) -> bool:
         return self.llm_mode == "gemini" or (self.llm_mode == "auto" and bool(self.gemini_api_key))
+
+    @property
+    def can_create_images(self) -> bool:
+        return bool(self.gemini_image_model) or not self.use_gemini
 
     @property
     def linkedin_enabled(self) -> bool:

@@ -188,7 +188,7 @@ def edit_variant(
     db: Session = Depends(get_db),
 ):
     variant = require_variant(db, user, variant_id, Role.EDITOR, lock=True)
-    review.edit(db, user, variant, body.content, body.media_ids, body.content_hash)
+    review.edit(db, user, variant, body.content, body.media, body.content_hash)
     db.commit()
     return _variant_response(db, variant_id)
 

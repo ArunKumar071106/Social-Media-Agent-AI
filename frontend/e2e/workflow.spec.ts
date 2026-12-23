@@ -25,6 +25,11 @@ test("a post goes from idea to simulated publishing only after a person approves
   await page.getByLabel("What should this campaign achieve?").fill(goal);
   await expect(page.getByText("cannot cite sources")).toBeVisible();
   await page.getByLabel("Links to learn from").fill("https://example.com/report\nhttps://example.com/unreadable");
+  await page.getByRole("button", { name: "Find links" }).click();
+  await page.getByLabel("Sample article 2").uncheck();
+  await shot(page, "0-find-links");
+  await page.getByRole("button", { name: "Add 2 links" }).click();
+  await expect(page.getByLabel("Links to learn from")).toHaveValue(/unreadable\nhttps:\/\/example.com\/sample-1\nhttps:\/\/example.org\/sample-3$/);
   await page.getByLabel("Notes").fill("Customers often ask where to start.");
   await page.getByLabel("Number of posts").fill("2");
   await shot(page, "0-new-campaign");
@@ -47,15 +52,32 @@ test("a post goes from idea to simulated publishing only after a person approves
   // An edit after approval must withdraw it.
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(page.getByText("Saving a change withdraws the approval")).toBeVisible();
-  await page.getByLabel("Caption", { exact: false }).first().fill("Start with one small, real problem.");
+  const caption = page.getByLabel("Caption", { exact: false }).first();
+  await caption.fill("Pick one small, real problem.");
+  await page.getByRole("button", { name: "Improve caption" }).click();
+  await expect(caption).toHaveValue("Start small. Pick one small, real problem.");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(caption).toHaveValue("Pick one small, real problem.");
+  await page.getByRole("button", { name: "Create image" }).click();
+  await expect(page.getByLabel("Alt text", { exact: false })).toHaveValue(/Demo alt text/);
   const image = Buffer.concat([PNG, Buffer.alloc(12_000_000)]); // larger than the proxy's default limit
   await page.getByLabel("Images and video").setInputFiles({ name: "chart.png", mimeType: "image/png", buffer: image });
   await expect(page.getByText("chart.png")).toBeVisible();
+  await page.getByLabel("Alt text", { exact: false }).nth(1).fill("A chart with three steps");
+  await shot(page, "2-edit");
   await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(page.getByRole("img", { name: "chart.png" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "A chart with three steps" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Approve LinkedIn" })).toBeVisible();
   await expect(page.getByText(/Approved by/)).toHaveCount(0);
   await expect(page.getByText(/facts were not/)).toBeVisible();
+  await expect(page.getByText("Made with AI", { exact: true })).toHaveCount(1);
+  await shot(page, "2-review-images");
+  if (shots) {
+    const size = page.viewportSize()!;
+    await page.setViewportSize({ width: 390, height: 844 });
+    await shot(page, "2-review-phone");
+    await page.setViewportSize(size);
+  }
 
   await page.getByRole("button", { name: "Approve LinkedIn" }).click();
   await page.locator("button[aria-pressed]").first().click();

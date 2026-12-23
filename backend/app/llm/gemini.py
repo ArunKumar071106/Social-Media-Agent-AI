@@ -1,4 +1,4 @@
-"""Google Gemini. Check your key, models and a link with: python -m app.llm.gemini [link]"""
+"""Google Gemini. Check your key, models and a link with: python -m app.llm.gemini [link] [--image]"""
 
 import logging
 import re
@@ -6,12 +6,13 @@ import sys
 from typing import Any
 from urllib.parse import urlsplit
 
+import httpx
 from google import genai
 from google.genai import errors, types
 from pydantic import BaseModel, ValidationError
 
 from app.config import get_settings
-from app.llm.base import LLMError, Prompt, T, Usage
+from app.llm.base import Image, LLMError, Prompt, T, Usage
 
 log = logging.getLogger(__name__)
 
@@ -40,13 +41,15 @@ class GeminiLLM:
             ),
         )
 
-    def _call(self, model: str, contents: str, **config) -> tuple[Any, Usage]:
+    def _call(self, model: str, contents: Any, **config) -> tuple[Any, Usage]:
         try:
             response = self.client.models.generate_content(
                 model=model, contents=contents, config=types.GenerateContentConfig(**config)
             )
         except errors.APIError as exc:
             raise LLMError(f"Gemini request failed ({exc.code}): {exc.message}") from exc
+        except httpx.HTTPError as exc:
+            raise LLMError("Gemini did not answer in time. Try again.") from exc
         meta = response.usage_metadata
         usage = Usage(
             model=model,
@@ -55,13 +58,16 @@ class GeminiLLM:
         )
         return response, usage
 
-    def generate(self, prompt: Prompt, schema: type[T], fast: bool = False) -> tuple[T, Usage]:
+    def generate(
+        self, prompt: Prompt, schema: type[T], fast: bool = False, image: Image | None = None
+    ) -> tuple[T, Usage]:
         model = self.settings.gemini_fast_model if fast else self.settings.gemini_model
         total, contents, problem = Usage(), prompt.user, ""
+        picture = [types.Part.from_bytes(data=image[0], mime_type=image[1])] if image else []
         for _ in range(2):  # the first try, then one repair
             response, usage = self._call(
                 model,
-                contents,
+                [*picture, contents] if picture else contents,
                 system_instruction=prompt.system,
                 response_mime_type="application/json",
                 response_json_schema=schema.model_json_schema(),
@@ -76,6 +82,24 @@ class GeminiLLM:
                     "Answer again with valid JSON only."
                 )
         raise LLMError(f"Gemini returned unusable output for {prompt.task}: {problem}")
+
+    def create_image(self, prompt: Prompt, shape: str) -> tuple[bytes, Usage]:
+        response, usage = self._call(
+            self.settings.gemini_image_model,
+            f"{prompt.instructions.strip()}\n\n{prompt.user}",
+            response_modalities=["IMAGE"],
+            image_config=types.ImageConfig(aspect_ratio=shape),
+        )
+        content = response.candidates[0].content if response.candidates else None
+        # Thinking models can send drafts first. They are marked, and the final picture is not.
+        pictures = (
+            [p.inline_data.data for p in (content.parts or []) if p.inline_data and not p.thought] if content else []
+        )
+        if not pictures:
+            raise LLMError(
+                "Gemini did not create an image. It may have refused the visual brief. Change it and try again."
+            )
+        return pictures[-1], usage
 
     def read_page(self, prompt: Prompt, url: str) -> tuple[str, Usage]:
         """Opens only the given page. Do not add the Google Search tool here, see app/agents/research.py."""
@@ -110,7 +134,9 @@ class GeminiLLM:
         return "", problem, total
 
 
-def check(url: str = TEST_PAGE) -> None:
+def check(url: str = TEST_PAGE, image: bool = False) -> None:
+    from app.search import _tavily
+
     llm = GeminiLLM()
     names = sorted(
         re.sub("^models/", "", m.name)
@@ -131,13 +157,29 @@ def check(url: str = TEST_PAGE) -> None:
     else:
         print(f"Reading a link: FAILED. {problem}.\n  {url}\n  Try the check again with a link of your own.")
 
+    if llm.settings.tavily_api_key:
+        with httpx.Client(timeout=20) as http:
+            print(f"Finding links: ok, {len(_tavily(http, 'how to write alt text'))} results")
+    else:
+        print("Finding links: off. Add TAVILY_API_KEY to .env to turn it on.")
+    if not llm.settings.gemini_image_model:
+        print("Creating images: off. Set GEMINI_IMAGE_MODEL in .env to turn it on. Google charges for each image.")
+    elif image:
+        data, _ = llm.create_image(Prompt("ping", "Create a simple picture of a green leaf."), "1:1")
+        print(f"Creating images: ok, {len(data) // 1024} KB")
+    else:
+        print("Creating images: on, not tested. Add --image to test it. Google charges for one image.")
+
 
 if __name__ == "__main__":
+    from app.search import SearchFailed
+
     if not get_settings().gemini_api_key:
         sys.exit("GEMINI_API_KEY is not set. Add it to .env and try again.")
     try:
-        check(*sys.argv[1:2])
+        links = [a for a in sys.argv[1:] if not a.startswith("--")]
+        check(*links[:1], image="--image" in sys.argv)
     except errors.APIError as exc:
         sys.exit(f"Gemini refused the request ({exc.code}): {exc.message}")
-    except LLMError as exc:
+    except (LLMError, SearchFailed) as exc:
         sys.exit(str(exc))
