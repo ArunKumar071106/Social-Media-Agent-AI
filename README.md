@@ -25,6 +25,15 @@ Then:
 3. When you start a campaign, add **links and notes**. The Research Agent reads only those, so posts can cite them.
    Without any, posts are based on the brand profile alone.
 
+Two extras are off until you set them in `.env`:
+
+| Setting | What it turns on | Cost |
+|---|---|---|
+| `TAVILY_API_KEY` | **Find links** suggests pages for a campaign, and you choose which to use. Create a key at [tavily.com](https://www.tavily.com) | Check Tavily's current plans |
+| `GEMINI_IMAGE_MODEL=gemini-nano-banana-3` | **Create image** in the post editor, up to `MAX_IMAGES_PER_DAY` (20) for each brand | [About $0.034 per image](https://aistudio.google.com/docs/pricing). Needs billing; there is no free plan |
+
+Only short search words go to Tavily. Your goal as written, notes, brand profile and brand name do not.
+
 Before the first real run, check your key. This lists the models it can use, and tests structured output and
 reading a link:
 
@@ -37,6 +46,9 @@ To test one of your own links, add it at the end. If the page cannot be read, th
 ```bash
 docker compose run --rm api python -m app.llm.gemini "https://example.com/your-article"
 ```
+
+The check also makes one Tavily search if you set that key. To test image creation too, add `--image`. Google charges for
+that one image.
 
 If a model is not available, change `GEMINI_MODEL` or `GEMINI_FAST_MODEL` in `.env`.
 

@@ -16,7 +16,7 @@ lint:
 e2e:           ## Browser test against a running stack with demo AI
 	cd frontend && npm run e2e
 
-check-gemini:  ## Check the Gemini key, model names, structured output and search
+check-gemini:  ## Check the Gemini key, model names, link reading and optional extras
 	cd backend && uv run python -m app.llm.gemini
 
 token-key:     ## Create a TOKEN_ENCRYPTION_KEY for .env

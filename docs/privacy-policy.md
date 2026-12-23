@@ -69,20 +69,25 @@ only to run your account in the App. We don't use them for advertising, sell the
 ## Artificial intelligence
 
 The App uses Google's Gemini API to research, write and check posts. We send it the brand details, campaign goals,
-links, notes, draft posts and review notes your team enters. Gemini opens the links you add. Please don't put confidential or personal information about other people
-in those fields.
+links, notes, draft posts and review notes your team enters. Gemini opens the links you add. If you ask the App to create
+an image or suggest alt text, we also send the visual brief or the image. Please don't put confidential or personal
+information about other people in those fields, or ask for alt text on images that show people who have not agreed.
+
+If you use **Find links**, the App turns the campaign goal into a few short search words and sends only those to Tavily, a
+web search company. The App leaves out your brand name and is told to leave out other names, and shows you the words it
+used. Tavily may use them to improve its services. We keep only the links you choose.
 
 <!-- CHECK: only true if the Gemini project has billing turned on. On the free tier, Google may use the text to improve
 its products and human reviewers may read it. If you use the free tier, say that here instead. -->
 We use the paid version of the Gemini API. Under Google's terms for paid services, Google does not use this content to
-improve its products. Google keeps
-prompts and answers for a limited time to detect misuse.
+improve its products. Google keeps prompts and answers for a limited time to detect misuse.
 
 AI can make mistakes. A person must review and approve each post before it is published.
 
 ## Who receives information
 
 - **Google**, for sign-in and the Gemini API
+- **Tavily**, which receives search words when you use **Find links**
 - **LinkedIn**, which receives the posts you choose to publish. Published posts are public
 - **[HOSTING PROVIDER]** in [COUNTRY], which hosts the App, its database and uploaded files
 - **your team**, whose members can see the names, email addresses, content and actions in that team

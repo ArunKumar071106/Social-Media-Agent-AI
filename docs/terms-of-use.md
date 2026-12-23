@@ -61,6 +61,9 @@ AI can be wrong, out of date, or similar to content made for others. Quality che
 not guarantees. Before you approve a post, check its facts, sources, claims about other people or companies, and whether
 you must say that AI helped to make it.
 
+Check images made with AI too. They can show things that are wrong, or look like someone else's work, brand or face. They
+carry an invisible mark from Google that shows AI made them. Suggested links are search results, not recommendations.
+
 Don't use the App to produce medical, legal or financial advice. Don't enter confidential information, or personal
 information about other people, unless you are allowed to and it is needed.
 
@@ -73,7 +76,7 @@ You allow us to store, process and send your content to our service providers an
 the App for you. This permission ends when the content is deleted, except for posts already published and copies in
 backups until those expire.
 
-You confirm that you have the rights needed for everything you add and publish. If you add links or notes, check that you
+You confirm that you have the rights needed for everything you add and publish. If you add links, including links the App suggests, or notes, check that you
 may use that material. Posts must not copy other people's work without permission.
 
 ## 7. Connected platforms
