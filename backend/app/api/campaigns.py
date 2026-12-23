@@ -4,11 +4,14 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from app import search
+from app.agents.runs import agent_run
 from app.api.content import item_summary
 from app.db import get_db
 from app.graphs.context import research_context
+from app.llm.base import LLMError
 from app.models import AgentRun, Campaign, CampaignStatus, ContentItem, Role, User
-from app.schemas import CampaignCreate
+from app.schemas import CampaignCreate, FindLinks
 from app.security import current_user, require_brand, require_campaign
 from app.workers.tasks import enqueue, plan_campaign
 
@@ -54,6 +57,23 @@ def create_campaign(
     db.commit()
     enqueue(plan_campaign, campaign.id)
     return campaign_json(campaign)
+
+
+@router.post("/brands/{brand_id}/find-links")
+def find_links(
+    brand_id: uuid.UUID, body: FindLinks, user: User = Depends(current_user), db: Session = Depends(get_db)
+):
+    """Suggestions only. The agents read nothing until a person starts a campaign with the links they kept."""
+    brand = require_brand(db, user, brand_id, Role.EDITOR)
+    if not search.available():
+        raise HTTPException(409, "Finding links is not set up. Add TAVILY_API_KEY to .env.")
+    names = [brand.name, brand.organization.name]
+    db.rollback()  # do not hold a connection while waiting for other services
+    try:
+        with agent_run("search", brand_id) as llm:
+            return search.find_links(llm, names, body.goal)
+    except (search.SearchFailed, LLMError) as exc:
+        raise HTTPException(502, str(exc)) from exc
 
 
 @router.get("/campaigns/{campaign_id}")

@@ -30,6 +30,9 @@ class FakeLLM:
         text = "" if "unreadable" in url else "Demo notes. The page was not opened."
         return text, Usage("demo-ai", 0, 0)
 
+    def _search_words(self, p: Prompt) -> dict:
+        return {"searches": ["practical guide for small teams"]}
+
     def _research_extract(self, p: Prompt) -> dict:
         topics = p.context["brand"]["topics"] or ["your main topic"]
         return {

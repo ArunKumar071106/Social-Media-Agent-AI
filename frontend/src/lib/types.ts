@@ -18,6 +18,7 @@ export interface Config {
   demo_ai: boolean;
   google_login: boolean;
   linkedin: boolean;
+  find_links: boolean;
   privacy_policy_url: string;
   dev_login: boolean;
   platforms: PlatformSpec[];
@@ -44,6 +45,10 @@ export interface Brand {
   topics: string[];
   competitors: string[];
   banned_words: string[];
+}
+export interface FoundLinks {
+  searches: string[];
+  links: { url: string; title: string; site: string; text: string }[];
 }
 export interface Finding {
   kind: string;

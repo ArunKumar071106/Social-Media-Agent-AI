@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from app import search
 from app.config import get_settings
 from app.db import get_db
 from app.deletion import confirm, delete_account
@@ -43,6 +44,7 @@ def public_config():
         "google_login": s.google_login_enabled,
         "dev_login": s.dev_login_enabled,
         "linkedin": s.linkedin_enabled,
+        "find_links": search.available(),
         "privacy_policy_url": s.privacy_policy_url,
         "platforms": specs_json(),
     }

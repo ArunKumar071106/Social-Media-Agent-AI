@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-4-hydrogen"
     gemini_fast_model: str = "gemini-3.8-flash"
 
+    # Finds links for a campaign. Without it, people add links themselves.
+    tavily_api_key: str = ""
+
     google_client_id: str = ""
     google_client_secret: str = ""
     # Real LinkedIn posting. Needs Google sign-in and an encryption key.

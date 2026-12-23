@@ -8,6 +8,10 @@ from pydantic import BaseModel, Field, create_model
 from app.platforms.specs import SPECS
 
 
+class SearchPlan(BaseModel):
+    searches: list[str]
+
+
 class Finding(BaseModel):
     kind: Literal["trend", "competitor", "topic", "audience"]
     title: str

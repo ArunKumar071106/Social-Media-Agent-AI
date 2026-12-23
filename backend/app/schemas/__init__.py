@@ -23,6 +23,19 @@ def check_timezone(value: str) -> str:
     return value
 
 
+def public_page(url: str) -> str:
+    try:
+        parts = urlsplit(url)
+        host = parts.hostname or ""
+    except ValueError:
+        raise ValueError(f"This is not a web address: {url[:200]}") from None
+    if parts.scheme not in ("http", "https") or "." not in host or len(url) > 2000 or re.search(r"\s", url):
+        raise ValueError(f"This is not a public web address: {url[:200]}")
+    if parts.username or parts.password:
+        raise ValueError("Remove the user name and password from the link")
+    return url
+
+
 class Confirm(BaseModel):
     confirm: str
 
@@ -57,8 +70,15 @@ class BrandUpdate(BrandCreate):
     banned_words: Tags = []
 
 
+Goal = Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=2000)]
+
+
+class FindLinks(BaseModel):
+    goal: Goal
+
+
 class CampaignCreate(BaseModel):
-    goal: Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=2000)]
+    goal: Goal
     platforms: list[str] = Field(min_length=1, max_length=len(PLATFORMS))
     post_count: int = Field(ge=1, le=10)
     links: list[str] = Field(default=[], max_length=10)
@@ -67,17 +87,7 @@ class CampaignCreate(BaseModel):
     @field_validator("links")
     @classmethod
     def public_pages(cls, value: list[str]) -> list[str]:
-        for url in value:
-            try:
-                parts = urlsplit(url)
-                host = parts.hostname or ""
-            except ValueError:
-                raise ValueError(f"This is not a web address: {url[:200]}") from None
-            if parts.scheme not in ("http", "https") or "." not in host or len(url) > 2000 or re.search(r"\s", url):
-                raise ValueError(f"This is not a public web address: {url[:200]}")
-            if parts.username or parts.password:
-                raise ValueError("Remove the user name and password from the link")
-        return list(dict.fromkeys(value))
+        return list(dict.fromkeys(public_page(url) for url in value))
 
     @field_validator("platforms")
     @classmethod

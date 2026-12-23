@@ -6,7 +6,74 @@ import { useState } from "react";
 import { Button, Empty, INPUT, Labeled, Notice, PageTitle, Panel, Status, useAction } from "@/components/ui";
 import { api, useApi } from "@/lib/api";
 import { can, usePlatforms, useSession } from "@/lib/session";
-import type { Campaign } from "@/lib/types";
+import type { Campaign, FoundLinks } from "@/lib/types";
+
+const split = (text: string) => text.split(/\s+/).filter(Boolean);
+
+/** Suggests pages. Nothing is used until the person adds it to the campaign. */
+function FindLinks({ goal, links, onAdd }: { goal: string; links: string[]; onAdd: (urls: string[]) => void }) {
+  const { brand } = useSession();
+  const [found, setFound] = useState<FoundLinks | null>(null);
+  const [kept, setKept] = useState<string[]>([]);
+  const { busy, error, run } = useAction();
+  const room = 10 - links.length;
+  const fresh = found?.links.filter((l) => !links.includes(l.url)) ?? [];
+  const chosen = fresh.filter((l) => kept.includes(l.url));
+  const find = () =>
+    run(async () => {
+      setFound(null);
+      const result = await api<FoundLinks>("POST", `/brands/${brand.id}/find-links`, { goal });
+      setKept(result.links.map((l) => l.url));
+      setFound(result);
+    });
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button disabled={busy || goal.trim().length < 5} onClick={find}>
+          {busy ? "Searching…" : "Find links"}
+        </Button>
+        <p className="text-sm text-muted">
+          {goal.trim().length < 5 ? "Write the goal first." : "Searches the web for pages about your goal. You choose which to use."}
+        </p>
+      </div>
+      {error && <Notice tone="bad">{error}</Notice>}
+      {found && (
+        <div role="status" className="text-sm text-muted">
+          Searched for: {found.searches.join("; ")}.{!found.links.length && " No suitable pages found. Try a more specific goal."}
+        </div>
+      )}
+      {fresh.length > 0 && (
+        <fieldset className="space-y-3 rounded-md border border-line p-4">
+          <legend className="px-1 text-sm font-semibold">Untick pages you do not trust</legend>
+          {fresh.map((l) => (
+            <div key={l.url} className="flex gap-3 text-sm">
+              <input
+                id={l.url}
+                type="checkbox"
+                className="mt-1 size-4 shrink-0 accent-(--accent)"
+                checked={kept.includes(l.url)}
+                onChange={(e) => setKept(e.target.checked ? [...kept, l.url] : kept.filter((u) => u !== l.url))}
+              />
+              <div className="min-w-0 wrap-anywhere">
+                <label htmlFor={l.url} className="font-medium">
+                  {l.title}
+                </label>
+                <p className="text-muted">{l.text}</p>
+                <a href={l.url} target="_blank" rel="noreferrer" className="text-accent underline">
+                  Open {l.site}
+                </a>
+              </div>
+            </div>
+          ))}
+          {chosen.length > room && <p className="text-sm text-wait">A campaign can have 10 links. Untick some first.</p>}
+          <Button disabled={!chosen.length || chosen.length > room} onClick={() => onAdd(chosen.map((l) => l.url))}>
+            Add {chosen.length} {chosen.length === 1 ? "link" : "links"}
+          </Button>
+        </fieldset>
+      )}
+    </div>
+  );
+}
 
 function NewCampaign() {
   const { brand, config } = useSession();
@@ -24,7 +91,7 @@ function NewCampaign() {
         onSubmit={(e) => {
           e.preventDefault();
           run(async () => {
-            const body = { goal, platforms, post_count: count, links: links.split(/\s+/).filter(Boolean), notes };
+            const body = { goal, platforms, post_count: count, links: split(links), notes };
             const c = await api<Campaign>("POST", `/brands/${brand.id}/campaigns`, body);
             router.push(`/campaigns/${c.id}`);
           });
@@ -42,6 +109,13 @@ function NewCampaign() {
             onChange={(e) => setGoal(e.target.value)}
           />
         </Labeled>
+        {config.find_links && (
+          <FindLinks
+            goal={goal}
+            links={split(links)}
+            onAdd={(urls) => setLinks([...split(links), ...urls].join("\n"))}
+          />
+        )}
         <Labeled
           label="Links to learn from"
           help="Articles, reports or pages the posts should be based on. One per line, up to 10. Pages that need a sign-in or payment, and YouTube videos, cannot be read."
