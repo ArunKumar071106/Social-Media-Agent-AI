@@ -12,3 +12,4 @@ next-env.d.ts
 backend/.media/
 frontend/test-results/
 frontend/playwright-report/
+*.rdb
