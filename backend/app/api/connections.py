@@ -1,24 +1,33 @@
 import logging
 import secrets
 import uuid
-from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
-from sqlalchemy import delete, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import audit
 from app.config import get_settings
 from app.connections import change_account, token_values
 from app.db import get_db
+from app.deletion import GRANTS_LIVE, delete_linkedin_data
 from app.models import OAuthGrant, PlatformConnection, Role, User, now
 from app.platforms import linkedin
 from app.security import current_user, require_brand
 
 router = APIRouter(prefix="/api", tags=["connections"])
 log = logging.getLogger(__name__)
-CHOOSE_WITHIN = timedelta(minutes=15)
+
+
+# Change this whenever the wording in frontend/src/components/linkedin.tsx changes, in both places.
+CONSENT_VERSION = "2026-12"
+
+
+class Consent(BaseModel):
+    agreed: bool
+    version: str
 
 
 class ChoosePage(BaseModel):
@@ -57,13 +66,31 @@ def list_connections(brand_id: uuid.UUID, user: User = Depends(current_user), db
     ]
 
 
-@router.get("/brands/{brand_id}/linkedin/connect")
-def connect(brand_id: uuid.UUID, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+@router.post("/brands/{brand_id}/linkedin/connect")
+def connect(
+    brand_id: uuid.UUID,
+    body: Consent,
+    request: Request,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    """Records consent, then says where to send the person. LinkedIn is not contacted before that."""
     _enabled()
     require_brand(db, user, brand_id, Role.OWNER)
+    if not body.agreed or body.version != CONSENT_VERSION:
+        raise HTTPException(422, "Agree to how LinkedIn data is used first. Reload the page if this repeats.")
+    audit.record(
+        db,
+        "linkedin_consent",
+        brand_id=brand_id,
+        user_id=user.id,
+        version=CONSENT_VERSION,
+        policy=get_settings().privacy_policy_url,
+    )
+    db.commit()
     state = secrets.token_urlsafe(32)
     request.session["linkedin"] = {"state": state, "brand_id": str(brand_id)}
-    return RedirectResponse(linkedin.consent_url(_callback(), state))
+    return {"url": linkedin.consent_url(_callback(), state)}
 
 
 @router.get("/linkedin/callback")
@@ -91,7 +118,6 @@ def callback(
     if not accounts:
         return RedirectResponse(f"{page}?linkedin=no_pages")
     tokens, expires = token_values(response)
-    db.execute(delete(OAuthGrant).where(OAuthGrant.created_at < now() - CHOOSE_WITHIN))
     grant = OAuthGrant(brand_id=brand.id, user_id=user.id, tokens=tokens, token_expires_at=expires, accounts=accounts)
     db.add(grant)
     db.commit()
@@ -103,7 +129,7 @@ def _grant(db: Session, user: User, brand_id: uuid.UUID, grant_id: uuid.UUID, lo
     if (
         grant is None
         or (grant.user_id, grant.brand_id) != (user.id, brand_id)
-        or grant.created_at < now() - CHOOSE_WITHIN
+        or grant.created_at < now() - GRANTS_LIVE
     ):
         raise HTTPException(404, "This LinkedIn sign-in has expired. Connect again.")
     return grant
@@ -149,5 +175,13 @@ def choose_page(
 def disconnect(brand_id: uuid.UUID, user: User = Depends(current_user), db: Session = Depends(get_db)):
     require_brand(db, user, brand_id, Role.OWNER)
     withdrawn = change_account(db, user, brand_id, "linkedin")
+    db.commit()
+    return {"withdrawn": withdrawn}
+
+
+@router.delete("/brands/{brand_id}/linkedin/data")
+def forget(brand_id: uuid.UUID, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require_brand(db, user, brand_id, Role.OWNER)
+    withdrawn = delete_linkedin_data(db, user, brand_id)
     db.commit()
     return {"withdrawn": withdrawn}

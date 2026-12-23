@@ -6,9 +6,10 @@ from sqlalchemy.orm import Session
 
 from app.api.auth import find_or_create_user
 from app.db import get_db
+from app.deletion import confirm, delete_client
 from app.models import Brand, BrandProfile, Membership, Organization, PlatformConnection, Role, User
 from app.platforms.specs import PLATFORMS
-from app.schemas import BrandCreate, BrandUpdate, MemberUpsert, OrgCreate
+from app.schemas import BrandCreate, BrandUpdate, Confirm, MemberUpsert, OrgCreate
 from app.security import current_user, require_brand, require_org
 
 router = APIRouter(prefix="/api", tags=["brands"])
@@ -54,6 +55,15 @@ def create_org(body: OrgCreate, user: User = Depends(current_user), db: Session 
     db.add(Membership(organization_id=org.id, user_id=user.id, role=Role.OWNER))
     db.commit()
     return {"id": org.id, "name": org.name}
+
+
+@router.post("/orgs/{org_id}/delete")
+def delete_org(org_id: uuid.UUID, body: Confirm, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require_org(db, user, org_id, Role.OWNER)
+    confirm(body.confirm, db.get(Organization, org_id).name)
+    delete_client(db, user, org_id)
+    db.commit()
+    return {"ok": True}
 
 
 @router.get("/orgs/{org_id}/members")

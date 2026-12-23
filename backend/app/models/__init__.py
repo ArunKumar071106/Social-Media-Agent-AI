@@ -83,6 +83,7 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(320), unique=True)
     name: Mapped[str] = mapped_column(String(200), default="")
     created_at: Mapped[datetime] = ts(default=now)
+    deleted_at: Mapped[datetime | None] = ts()
 
 
 class Organization(Base):

@@ -73,7 +73,8 @@ def advance_campaign(campaign_id: uuid.UUID) -> list[uuid.UUID]:
                 log.exception("Planning failed for campaign %s", campaign_id)
                 with transaction() as db:
                     campaign = db.get(Campaign, campaign_id)
-                    campaign.status, campaign.error = CampaignStatus.FAILED, str(exc)[:2000]
+                    if campaign:  # it may have been deleted meanwhile
+                        campaign.status, campaign.error = CampaignStatus.FAILED, str(exc)[:2000]
                 return []
         with transaction() as db:
             queued = select(ContentItem.id).where(
@@ -97,4 +98,5 @@ def advance_item(item_id: uuid.UUID) -> None:
             log.exception("Content run failed for item %s", item_id)
             with transaction() as db:
                 item = db.get(ContentItem, item_id)
-                item.status, item.error = ItemStatus.FAILED, str(exc)[:2000]
+                if item:  # it may have been deleted meanwhile
+                    item.status, item.error = ItemStatus.FAILED, str(exc)[:2000]

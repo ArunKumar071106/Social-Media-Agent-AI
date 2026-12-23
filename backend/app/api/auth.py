@@ -7,9 +7,10 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db import get_db
+from app.deletion import confirm, delete_account
 from app.models import Membership, User
 from app.platforms.specs import specs_json
-from app.schemas import DevLogin
+from app.schemas import Confirm, DevLogin
 from app.security import current_user, start_session
 
 router = APIRouter(prefix="/api", tags=["auth"])
@@ -42,6 +43,7 @@ def public_config():
         "google_login": s.google_login_enabled,
         "dev_login": s.dev_login_enabled,
         "linkedin": s.linkedin_enabled,
+        "privacy_policy_url": s.privacy_policy_url,
         "platforms": specs_json(),
     }
 
@@ -70,6 +72,15 @@ def dev_login(body: DevLogin, request: Request, db: Session = Depends(get_db)):
 
 @router.post("/auth/logout")
 def logout(request: Request, _: User = Depends(current_user)):
+    request.session.clear()
+    return {"ok": True}
+
+
+@router.post("/account/delete")
+def close_account(body: Confirm, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    confirm(body.confirm, user.email)
+    delete_account(db, user)
+    db.commit()
     request.session.clear()
     return {"ok": True}
 

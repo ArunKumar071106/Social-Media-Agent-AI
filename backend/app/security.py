@@ -25,7 +25,7 @@ def start_session(request: Request, user: User) -> None:
 def current_user(request: Request, db: Session = Depends(get_db)) -> User:
     user_id = request.session.get("user_id")
     user = db.get(User, uuid.UUID(user_id)) if user_id else None
-    if user is None:
+    if user is None or user.deleted_at:
         raise HTTPException(401, "Please sign in")
     if request.method not in SAFE_METHODS:
         sent = request.headers.get("x-csrf-token", "")

@@ -97,7 +97,8 @@ LinkedIn posts stay simulated until an owner connects a Page.
 3. Set up Google sign-in. The server refuses to start with LinkedIn and without it, because development sign-in has
    no password.
 4. Create an encryption key and put it in `.env` as `TOKEN_ENCRYPTION_KEY`, with `LINKEDIN_CLIENT_ID` and
-   `LINKEDIN_CLIENT_SECRET`. Keep a copy: if the key is lost, every Page must be connected again.
+   `LINKEDIN_CLIENT_SECRET`. Set `PRIVACY_POLICY_URL` to your published privacy policy; the server needs it to turn
+   LinkedIn on. Keep a copy: if the key is lost, every Page must be connected again.
 
    ```bash
    make token-key
@@ -113,6 +114,10 @@ Good to know:
 - Access ends after about 60 days. It renews itself if LinkedIn enables that for your app; otherwise the app warns
   you 14 days before and an owner reconnects.
 - If LinkedIn does not answer clearly, the post is marked **Check platform** and is never sent again by itself.
+- An owner agrees to how LinkedIn data is used before connecting, and that is recorded. If you change that wording,
+  change `CONSENT_VERSION` in both places it appears.
+- Owners can delete LinkedIn data, or a whole client, on the Brand page. Anyone can delete their own account there.
+  Database backups, and older file versions if your storage keeps them, are yours to expire.
 - Results from LinkedIn are kept for one year and are not sent to Gemini. Insights about them use plain rules.
 
 ## Add another platform

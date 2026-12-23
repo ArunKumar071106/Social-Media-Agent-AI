@@ -38,6 +38,120 @@ export function ExpiryNotice({ connection, timezone }: { connection?: Connection
   );
 }
 
+// Change this whenever the wording below changes, here and in backend/app/api/connections.py.
+const CONSENT_VERSION = "2026-12";
+
+function Consent({ brand, label }: { brand: Brand; label: string }) {
+  const { config } = useSession();
+  const [open, setOpen] = useState(false);
+  const [agreed, setAgreed] = useState(false);
+  const { busy, error, run } = useAction();
+  if (!open) return <Button onClick={() => setOpen(true)}>{label}</Button>;
+  return (
+    <form
+      className="space-y-3 text-sm"
+      onSubmit={(e) => {
+        e.preventDefault();
+        run(async () => {
+          const body = { agreed, version: CONSENT_VERSION };
+          window.location.href = (await api<{ url: string }>("POST", `/brands/${brand.id}/linkedin/connect`, body)).url;
+        });
+      }}
+    >
+      <h3 className="font-semibold">Before you connect LinkedIn</h3>
+      <dl className="space-y-2">
+        <dt className="font-semibold">What we collect</dt>
+        <dd>
+          The names and IDs of Pages you administer, access to the Page you choose, and links and total views, likes,
+          comments, shares and clicks for posts published from here.
+        </dd>
+        <dt className="font-semibold">When</dt>
+        <dd>When you connect, when a post is published, and about every hour after that to update results.</dd>
+        <dt className="font-semibold">Why</dt>
+        <dd>
+          To publish posts your team approved, show how they did, and suggest topics and times. It is not sold, used for
+          advertising or sent to our AI provider.
+        </dd>
+        <dt className="font-semibold">How to stop</dt>
+        <dd>
+          An owner can choose Disconnect here at any time, or Delete LinkedIn data to also remove what was collected.
+          Results are deleted after one year in any case.
+        </dd>
+      </dl>
+      <label className="flex min-h-11 items-start gap-3 py-2">
+        <input
+          type="checkbox"
+          required
+          className="mt-1"
+          checked={agreed}
+          onChange={(e) => setAgreed(e.target.checked)}
+        />
+        <span>
+          I agree to this use of my LinkedIn data
+          {config.privacy_policy_url && (
+            <>
+              , as described in the{" "}
+              <a className="text-accent underline" href={config.privacy_policy_url} target="_blank" rel="noreferrer">
+                privacy policy
+              </a>
+            </>
+          )}
+          .
+        </span>
+      </label>
+      {error && <Notice tone="bad">{error}</Notice>}
+      <div className="flex flex-wrap gap-2">
+        <Button tone="primary" type="submit" disabled={busy || !agreed}>
+          Continue to LinkedIn
+        </Button>
+        <Button disabled={busy} onClick={() => setOpen(false)}>
+          Cancel
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function ForgetLinkedIn({ brand, onDone }: { brand: Brand; onDone: (withdrawn: number) => Promise<unknown> }) {
+  const [open, setOpen] = useState(false);
+  const [done, setDone] = useState(false);
+  const { busy, error, run } = useAction();
+  if (done) return <p className="text-sm text-good">LinkedIn data was deleted.</p>;
+  if (!open)
+    return (
+      <Button tone="danger" onClick={() => setOpen(true)}>
+        Delete LinkedIn data
+      </Button>
+    );
+  return (
+    <div className="space-y-3 text-sm">
+      <p>
+        This disconnects LinkedIn and deletes post links, results and what was learned from them. It cannot be undone.
+        Posts on LinkedIn itself stay there.
+      </p>
+      {error && <Notice tone="bad">{error}</Notice>}
+      <div className="flex flex-wrap gap-2">
+        <Button
+          tone="danger"
+          disabled={busy}
+          onClick={() =>
+            run(async () => {
+              const r = await api<{ withdrawn: number }>("DELETE", `/brands/${brand.id}/linkedin/data`);
+              setDone(true);
+              await onDone(r.withdrawn);
+            })
+          }
+        >
+          Yes, delete it
+        </Button>
+        <Button disabled={busy} onClick={() => setOpen(false)}>
+          Keep it
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 function ChoosePage({ grantId, onDone }: { grantId: string; onDone: (withdrawn: number) => Promise<unknown> }) {
   const { chooseBrand } = useSession();
   const { data, error: gone } = useApi<{ brand_id: string; brand: string; pages: { id: string; name: string }[] }>(
@@ -116,14 +230,6 @@ export function LinkedInPanel({ brand }: { brand: Brand }) {
         <ChoosePage grantId={grant} onDone={done} />
       </Panel>
     );
-  const connect = (label: string) => (
-    <a
-      href={`/api/brands/${brand.id}/linkedin/connect`}
-      className="inline-flex min-h-10 items-center rounded-md border border-line px-4 text-sm font-semibold hover:border-muted"
-    >
-      {label}
-    </a>
-  );
   return (
     <Panel title="LinkedIn">
       <div className="space-y-4">
@@ -149,7 +255,7 @@ export function LinkedInPanel({ brand }: { brand: Brand }) {
             <ExpiryNotice connection={connection} timezone={brand.timezone} />
             {owner && (
               <div className="flex flex-wrap gap-2">
-                {config.linkedin && connect("Reconnect or change Page")}
+                {config.linkedin && <Consent brand={brand} label="Reconnect or change Page" />}
                 <Button
                   tone="danger"
                   disabled={busy}
@@ -171,9 +277,14 @@ export function LinkedInPanel({ brand }: { brand: Brand }) {
         ) : (
           <>
             <p className="text-muted">Not connected. LinkedIn posts are simulated.</p>
-            {owner ? connect("Connect LinkedIn") : <p className="text-sm text-muted">An owner can connect a Page.</p>}
+            {owner ? (
+              <Consent brand={brand} label="Connect LinkedIn" />
+            ) : (
+              <p className="text-sm text-muted">An owner can connect a Page.</p>
+            )}
           </>
         )}
+        {owner && !loading && <ForgetLinkedIn brand={brand} onDone={done} />}
       </div>
     </Panel>
   );

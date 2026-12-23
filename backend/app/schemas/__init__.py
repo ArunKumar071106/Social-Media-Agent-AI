@@ -21,6 +21,10 @@ def check_timezone(value: str) -> str:
     return value
 
 
+class Confirm(BaseModel):
+    confirm: str
+
+
 class DevLogin(BaseModel):
     email: EmailStr
 

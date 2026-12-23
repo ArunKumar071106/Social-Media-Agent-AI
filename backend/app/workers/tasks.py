@@ -9,6 +9,7 @@ from sqlalchemy import select
 from app.agents.analytics import update_learning
 from app.connections import refresh_expiring
 from app.db import transaction
+from app.deletion import clean_up
 from app.graphs import runner
 from app.models import Campaign, CampaignStatus, ContentItem, Publication, VariantStatus, now
 from app.publishing import service
@@ -81,7 +82,6 @@ def refresh_all_metrics():
 
 @celery.task
 def refresh_all_insights():
-    service.forget_old_metrics()
     for brand_id in _published_brands():
         enqueue(refresh_metrics, brand_id, "insights")
 
@@ -89,6 +89,11 @@ def refresh_all_insights():
 @celery.task
 def refresh_tokens():
     refresh_expiring()
+
+
+@celery.task
+def remove_expired():
+    clean_up()
 
 
 @celery.task

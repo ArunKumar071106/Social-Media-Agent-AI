@@ -9,7 +9,7 @@ import logging
 import uuid
 from datetime import timedelta
 
-from sqlalchemy import delete, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import audit
@@ -225,12 +225,12 @@ def collect_metrics(brand_id: uuid.UUID) -> int:
             log.warning("Could not collect metrics for publication %s: %s", p.id, exc)
             continue
         with transaction() as db:
+            # The results may have been deleted while we were asking for them. Do not bring them back.
+            current = db.scalar(
+                select(Publication.external_id).where(Publication.id == p.id).with_for_update(read=True)
+            )
+            if current != p.external_id:
+                continue
             db.add(Metric(publication_id=p.id, simulated=p.simulated, **vars(numbers)))
         saved += 1
     return saved
-
-
-def forget_old_metrics() -> None:
-    """LinkedIn allows Page reporting data to be kept for one year."""
-    with transaction() as db:
-        db.execute(delete(Metric).where(Metric.collected_at < now() - timedelta(days=365)))

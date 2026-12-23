@@ -38,7 +38,11 @@ test("connecting a real Page withdraws approvals, then posts only what is approv
   const post = page.url();
 
   await page.getByRole("link", { name: "Brand", exact: true }).click();
-  await page.getByRole("link", { name: "Connect LinkedIn" }).click();
+  await page.getByRole("button", { name: "Connect LinkedIn" }).click();
+  await expect(page.getByRole("button", { name: "Continue to LinkedIn" })).toBeDisabled();
+  await page.getByLabel(/I agree to this use/).check();
+  await shot("linkedin-0-consent");
+  await page.getByRole("button", { name: "Continue to LinkedIn" }).click();
   await page.getByLabel("CodeDock Test Page").check();
   await shot("linkedin-1-choose");
   await page.getByRole("button", { name: "Connect this Page" }).click();
@@ -60,8 +64,30 @@ test("connecting a real Page withdraws approvals, then posts only what is approv
   expect((await (await request.get(`${FAKE}/_posts`)).json()).length).toBe(before + 1);
 
   await page.getByRole("link", { name: "Brand", exact: true }).click();
-  await page.getByRole("button", { name: "Disconnect" }).click();
-  await page.getByRole("button", { name: "Yes, disconnect" }).click();
+  await page.getByRole("button", { name: "Delete LinkedIn data" }).click();
+  await page.getByRole("button", { name: "Yes, delete it" }).click();
+  await expect(page.getByText("LinkedIn data was deleted.")).toBeVisible();
   await expect(page.getByText("Not connected. LinkedIn posts are simulated.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Delete this client" }).click();
+  await expect(page.getByRole("button", { name: "Delete forever" })).toBeDisabled();
+  await page.getByLabel(`Type ${name} to confirm`).fill(name);
+  await shot("linkedin-4-delete");
+  await page.getByRole("button", { name: "Delete forever" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByLabel("Brand").locator("option", { hasText: name })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "CodeDock", exact: true })).toBeVisible();
+
+  // Someone with no records of their own can leave completely.
+  await page.context().clearCookies();
+  await page.goto("/login");
+  const email = `leaver-${Date.now()}@codedock.example`;
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { name: "Add your first brand" })).toBeVisible();
+  await page.getByRole("button", { name: "Delete my account" }).click();
+  await page.getByLabel(`Type ${email} to confirm`).fill(email);
+  await page.getByRole("button", { name: "Delete forever" }).click();
+  await expect(page).toHaveURL(/login/);
   expect(problems).toEqual([]);
 });

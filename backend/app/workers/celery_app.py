@@ -17,6 +17,7 @@ celery.conf.update(
         "publish-due": {"task": "app.workers.tasks.publish_due", "schedule": 60.0, "options": {"expires": 55}},
         "recover": {"task": "app.workers.tasks.recover", "schedule": 300.0, "options": {"expires": 290}},
         "metrics": {"task": "app.workers.tasks.refresh_all_metrics", "schedule": 3600.0},
+        "clean-up": {"task": "app.workers.tasks.remove_expired", "schedule": 3600.0},
         "tokens": {"task": "app.workers.tasks.refresh_tokens", "schedule": 21600.0},
         "insights": {"task": "app.workers.tasks.refresh_all_insights", "schedule": 86400.0},
     },

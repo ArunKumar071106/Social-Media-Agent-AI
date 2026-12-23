@@ -106,12 +106,12 @@ def summarize(posts: list[dict], key: str) -> list[dict]:
 
 def update_learning(brand_id: uuid.UUID, write_insights: bool = True) -> None:
     with transaction() as db:
-        brand = db.get(Brand, brand_id)
+        # Lock before reading, so results deleted meanwhile cannot come back as something learned.
+        brand = db.get(Brand, brand_id, with_for_update=True)
         posts = performance(db, brand) if brand else []
         if not posts:
             return
         simulated = posts[0]["simulated"]
-        db.get(Brand, brand_id, with_for_update=True)
         db.execute(delete(LearnedWeight).where(LearnedWeight.brand_id == brand_id))
         db.add_all(LearnedWeight(brand_id=brand_id, simulated=simulated, **w) for w in learn(posts))
         slots = [
@@ -125,15 +125,15 @@ def update_learning(brand_id: uuid.UUID, write_insights: bool = True) -> None:
             "by_time": slots,
             "total_posts": len(posts),
         }
-    if not write_insights:
-        return
-    if not simulated:
-        # See app/graphs/context.py: real results are not sent to an AI provider.
-        save_insights(brand_id, plain_insights(context), simulated)
+        if write_insights and not simulated:
+            # See app/graphs/context.py: real results are not sent to an AI provider.
+            save_insights(db, brand_id, plain_insights(context), simulated)
+    if not write_insights or not simulated:
         return
     with agent_run("analytics", brand_id) as llm:
         found = llm.generate(Prompt("insights", INSTRUCTIONS, context), InsightList, fast=True).insights
-    save_insights(brand_id, [(i.title, i.body) for i in found], simulated)
+    with transaction() as db:
+        save_insights(db, brand_id, [(i.title, i.body) for i in found], simulated)
 
 
 def plain_insights(context: dict) -> list[tuple[str, str]]:
@@ -153,10 +153,9 @@ def plain_insights(context: dict) -> list[tuple[str, str]]:
     return found
 
 
-def save_insights(brand_id: uuid.UUID, found: list[tuple[str, str]], simulated: bool) -> None:
-    with transaction() as db:
-        db.execute(delete(Insight).where(Insight.brand_id == brand_id))
-        db.add_all(Insight(brand_id=brand_id, title=t, body=b, simulated=simulated) for t, b in found)
+def save_insights(db: Session, brand_id: uuid.UUID, found: list[tuple[str, str]], simulated: bool) -> None:
+    db.execute(delete(Insight).where(Insight.brand_id == brand_id))
+    db.add_all(Insight(brand_id=brand_id, title=t, body=b, simulated=simulated) for t, b in found)
 
 
 def learned_weights(db: Session, brand_id: uuid.UUID, kind: str) -> dict[str, dict]:

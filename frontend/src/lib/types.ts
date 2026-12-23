@@ -18,6 +18,7 @@ export interface Config {
   demo_ai: boolean;
   google_login: boolean;
   linkedin: boolean;
+  privacy_policy_url: string;
   dev_login: boolean;
   platforms: PlatformSpec[];
 }

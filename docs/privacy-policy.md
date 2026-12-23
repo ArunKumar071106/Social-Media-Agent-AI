@@ -56,9 +56,10 @@ App choose topics and posting times.
 - We don't sell LinkedIn data or use it for advertising, sales, recruiting or building contact lists.
 
 **How to stop.** A team owner can choose **Disconnect** on the App's Brand page. This deletes the stored access tokens
-and stops further collection. You can also remove the App's permission in your LinkedIn account settings. To have
-LinkedIn data we already hold deleted, email [PRIVACY EMAIL]. We will delete it within 10 days, unless the law requires
-us to keep it.
+and stops further collection. You can also remove the App's permission in your LinkedIn account settings. To delete
+the LinkedIn data we already hold, an owner can choose **Delete LinkedIn data** on the same page, or you can email
+[PRIVACY EMAIL] and we will do it within 10 days, unless the law requires us to keep it. Posts on LinkedIn itself stay
+there until you delete them on LinkedIn.
 
 ## Google sign-in
 
@@ -94,13 +95,13 @@ on the protections that the law requires.
 | Information | Kept for |
 |---|---|
 | LinkedIn access tokens | Until you disconnect, or replaced when access is renewed |
-| Temporary list of LinkedIn Pages | [24 HOURS] <!-- CHECK: the App currently clears these only when someone next connects. --> |
+| Temporary list of LinkedIn Pages | Up to 2 hours |
 | LinkedIn post results | Up to 1 year |
-| Account details, brand details, posts and approval records | While your team uses the App, then deleted within [90 DAYS] |
+| Account details, brand details, posts and approval records | While your team uses the App, or until deleted in the App |
 | Technical logs | [30 DAYS] |
 | Backups | [30 DAYS] |
 
-<!-- CHECK: apart from tokens and post results, the App does not delete these by itself yet. Someone must do it. -->
+<!-- CHECK: logs and backups are kept by your hosting. Set these periods there. Delete clients that leave, in the App. -->
 
 ## Cookies
 
@@ -123,7 +124,11 @@ You can ask us to:
 - delete it, including closing your account
 - stop using it, where we rely on your consent. Withdrawing consent does not affect what we did before
 
-Email [PRIVACY EMAIL]. We may need to confirm who you are. We will reply within [30 DAYS], and never later than 90 days.
+You can delete your account yourself on the App's Brand page. If you approved or scheduled posts for a team, those
+records stay with the team, but without your name or email address. An owner can delete a client and everything in it on
+the same page.
+
+For anything else, email [PRIVACY EMAIL]. We may need to confirm who you are. We will reply within [30 DAYS], and never later than 90 days.
 If we use your information for a client's brand, we may need to pass your request to that client.
 
 If you are unhappy with our answer, write to our grievance contact, [NAME OR ROLE], at [GRIEVANCE EMAIL]. You may also

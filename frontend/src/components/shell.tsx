@@ -5,7 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { api, useApi } from "@/lib/api";
 import { useSession } from "@/lib/session";
-import type { Dashboard } from "@/lib/types";
+import type { Dashboard, Me } from "@/lib/types";
+import { DeleteAccount } from "./deletion";
 import { Button, INPUT, Labeled, Notice, useAction } from "./ui";
 
 const NAV = [
@@ -100,6 +101,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 }
 
 export function FirstBrand({ reload }: { reload: () => Promise<unknown> }) {
+  const { data: me } = useApi<Me>("/auth/me");
   const [name, setName] = useState("");
   const { busy, error, run } = useAction();
   return (
@@ -126,6 +128,7 @@ export function FirstBrand({ reload }: { reload: () => Promise<unknown> }) {
           Create brand
         </Button>
       </form>
+      {me && <DeleteAccount email={me.email} />}
     </main>
   );
 }

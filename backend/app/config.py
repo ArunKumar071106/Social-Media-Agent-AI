@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     linkedin_api_url: str = LINKEDIN_API
     linkedin_auth_url: str = LINKEDIN_AUTH
     token_encryption_key: str = ""
+    # Shown before anyone connects an account. LinkedIn requires one.
+    privacy_policy_url: str = ""
 
     owner_email: str = "owner@codedock.example"
 
@@ -64,6 +66,8 @@ class Settings(BaseSettings):
                 raise ValueError("Tests must never use the real LinkedIn")
             if self.env != "test" and not real:
                 raise ValueError("LinkedIn addresses can only be changed when ENV=test")
+            if self.env != "test" and not self.privacy_policy_url.startswith("https://"):
+                raise ValueError("LinkedIn needs PRIVACY_POLICY_URL, an https:// link to your privacy policy")
             if self.env != "test" and not self.google_login_enabled:
                 raise ValueError("LinkedIn needs Google sign-in, because development sign-in has no password")
         return self

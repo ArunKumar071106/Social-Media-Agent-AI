@@ -13,6 +13,7 @@ from sqlalchemy import select, text, update
 from sqlalchemy.exc import IntegrityError
 
 from app import connections
+from app.api.connections import CONSENT_VERSION
 from app.config import Settings, get_settings
 from app.db import SessionLocal, engine
 from app.llm.fake import FakeLLM
@@ -23,6 +24,8 @@ from tests.fake_linkedin import PAGE, State
 from tests.fake_linkedin import app as fake_app
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 32
+
+AGREED = {"agreed": True, "version": CONSENT_VERSION}
 
 
 @pytest.fixture(scope="module")
@@ -55,10 +58,10 @@ def configured(server, monkeypatch):
 def consent(world, person=None):
     """Follow the browser through LinkedIn and back. Returns where it lands."""
     http = (person or world.owner).http
-    out = http.get(f"/api/brands/{world.brand_id}/linkedin/connect", follow_redirects=False)
-    if out.status_code != 307:
+    out = http.post(f"/api/brands/{world.brand_id}/linkedin/connect", json=AGREED)
+    if out.status_code != 200:
         return out
-    back = httpx.get(out.headers["location"]).headers["location"]
+    back = httpx.get(out.json()["url"]).headers["location"]
     return http.get(back.replace(get_settings().public_url, ""), follow_redirects=False)
 
 
@@ -288,10 +291,13 @@ def test_settings_keep_real_accounts_safe():
     with pytest.raises(ValidationError, match="TOKEN_ENCRYPTION_KEY"):
         Settings(env="development", **base)
     with pytest.raises(ValidationError, match="Google sign-in"):
-        Settings(env="development", token_encryption_key=key, **base)
+        Settings(env="development", token_encryption_key=key, privacy_policy_url="https://e.com", **base)
     with pytest.raises(ValidationError, match="never use the real"):
         Settings(env="test", token_encryption_key=key, **base)
     google = dict(google_client_id="g", google_client_secret="s")
+    with pytest.raises(ValidationError, match="PRIVACY_POLICY_URL"):
+        Settings(env="development", token_encryption_key=key, **google, **base)
+    base["privacy_policy_url"] = "https://example.com/privacy"
     assert not Settings(env="development", token_encryption_key=key, **google, **base).dev_login_enabled
 
 

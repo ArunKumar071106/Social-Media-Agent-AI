@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useState } from "react";
+import { DeleteAccount, DeleteForever } from "@/components/deletion";
 import { LinkedInPanel } from "@/components/linkedin";
 import { Button, INPUT, Labeled, Notice, PageTitle, Panel, useAction } from "@/components/ui";
 import { api, useApi } from "@/lib/api";
@@ -216,7 +217,8 @@ function AddBrand() {
 }
 
 export default function Page() {
-  const { brand, reloadBrands } = useSession();
+  const { brand, me, reloadBrands } = useSession();
+  const org = brand.organization;
   return (
     <>
       <PageTitle title="Brand" />
@@ -238,6 +240,21 @@ export default function Page() {
           </Suspense>
           <Team key={brand.organization.id} brand={brand} />
           <AddBrand key={brand.id} />
+          {can(brand, "owner") && (
+            <Panel title={`Delete ${org.name}`}>
+              <DeleteForever key={org.id} what="Delete this client" confirm={org.name} path={`/orgs/${org.id}/delete`}>
+                <p>
+                  This deletes every brand of {org.name}, with its campaigns, posts, files, results and history. People who
+                  belong to no other client lose their account.
+                </p>
+                <p>Posts that are already on LinkedIn stay there. Delete those on LinkedIn.</p>
+              </DeleteForever>
+            </Panel>
+          )}
+          <Panel title="Your account">
+            <p className="mb-4 text-sm text-muted">Signed in as {me.email}</p>
+            <DeleteAccount email={me.email} />
+          </Panel>
         </div>
       </div>
     </>
