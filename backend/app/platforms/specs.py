@@ -51,7 +51,7 @@ SPECS: dict[str, PlatformSpec] = {
             "Professional and useful. Lead with an insight, add concrete detail, end with a question "
             "that invites discussion. Up to 3 hashtags.",
             (
-                Field("text", "Post", "textarea", 3000),
+                Field("text", "Caption", "textarea", 3000),
                 Field("hashtags", "Hashtags", "list", required=False, suggested_items=5),
                 BRIEF,
             ),
@@ -62,7 +62,7 @@ SPECS: dict[str, PlatformSpec] = {
             "Facebook",
             "Conversational and community minded. Keep it under about 500 characters. 0 to 2 hashtags.",
             (
-                Field("text", "Post", "textarea", 63206),
+                Field("text", "Caption", "textarea", 63206),
                 Field("hashtags", "Hashtags", "list", required=False, suggested_items=3),
                 BRIEF,
             ),
@@ -73,7 +73,7 @@ SPECS: dict[str, PlatformSpec] = {
             "X",
             "One sharp idea in at most 280 characters including hashtags. No thread. 0 to 2 hashtags.",
             (
-                Field("text", "Post", "textarea", 280, help="Hashtags count towards the 280 characters"),
+                Field("text", "Caption", "textarea", 280, help="Hashtags count towards the 280 characters"),
                 Field("hashtags", "Hashtags", "list", required=False, suggested_items=2),
                 BRIEF,
             ),

@@ -47,7 +47,7 @@ test("a post goes from idea to simulated publishing only after a person approves
   // An edit after approval must withdraw it.
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(page.getByText("Saving a change withdraws the approval")).toBeVisible();
-  await page.getByLabel("Post", { exact: false }).first().fill("Start with one small, real problem.");
+  await page.getByLabel("Caption", { exact: false }).first().fill("Start with one small, real problem.");
   const image = Buffer.concat([PNG, Buffer.alloc(12_000_000)]); // larger than the proxy's default limit
   await page.getByLabel("Images and video").setInputFiles({ name: "chart.png", mimeType: "image/png", buffer: image });
   await expect(page.getByText("chart.png")).toBeVisible();

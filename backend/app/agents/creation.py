@@ -7,8 +7,10 @@ from app.llm.base import Prompt
 INSTRUCTIONS = """
 You are the Content Creation Agent. Write one master piece about the topic in the brand's tone, for its
 audience. Be specific and useful; no filler, no hype, no banned words. Write in the language the brand
-uses. Every factual claim must come from the research. Write a short video script with a hook, main points
-and a call to action, and a visual brief a designer could follow.
+uses. Stay with one idea. The hook is one short line that names a problem, a question or a surprising fact from
+the research. Every factual claim must come from the research. Write a short video script with a hook, main points
+and a call to action, and a visual brief for one simple image: the subject, the setting, the
+mood and the colours, with no text in the picture.
 If `notes_to_address` is present, revise `previous_draft` and address every note.
 """
 

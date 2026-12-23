@@ -104,6 +104,13 @@ class VariantUpdate(BaseModel):
     content_hash: str
 
 
+class ImproveRequest(BaseModel):
+    field: Literal["title", "text", "hashtags"]
+    # What is in the editor right now, saved or not.
+    content: dict[str, str | list[str]]
+    wish: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] = ""
+
+
 class ApproveRequest(BaseModel):
     # The version the reviewer actually read. Approval fails if the content changed since.
     content_hash: str

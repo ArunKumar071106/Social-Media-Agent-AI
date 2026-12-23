@@ -7,6 +7,68 @@ import type { Content, Media, PlatformSpec, Variant } from "@/lib/types";
 import { Button, INPUT, Labeled, Notice, useAction } from "./ui";
 
 const MAX_MB = 50;
+const IMPROVABLE = ["title", "text", "hashtags"];
+
+/** Asks for a better version of one field. It only changes the draft, never the saved post. */
+function Improve({ label, value, ask, onChange }: {
+  label: string;
+  value: string;
+  ask: (wish: string) => Promise<{ value: string | string[]; problems: string[] }>;
+  onChange: (value: string) => void;
+}) {
+  const [wish, setWish] = useState("");
+  const [before, setBefore] = useState<string | null>(null);
+  const [problems, setProblems] = useState<string[]>([]);
+  const { busy, error, run } = useAction();
+  const name = label.toLowerCase();
+  return (
+    <div className="mt-2 space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          aria-label={`Wish for the ${name}`}
+          placeholder="Optional: shorter, friendlier…"
+          className={`${INPUT} min-w-40 flex-1`}
+          maxLength={500}
+          value={wish}
+          onChange={(e) => setWish(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
+        />
+        <Button
+          disabled={busy || !value.trim()}
+          onClick={() =>
+            run(async () => {
+              const result = await ask(wish);
+              setBefore(value);
+              setProblems(result.problems);
+              onChange(Array.isArray(result.value) ? result.value.join(", ") : result.value);
+            })
+          }
+        >
+          {busy ? "Improving…" : `Improve ${name}`}
+        </Button>
+        {before !== null && (
+          <Button
+            disabled={busy}
+            onClick={() => {
+              onChange(before);
+              setBefore(null);
+              setProblems([]);
+            }}
+          >
+            Undo
+          </Button>
+        )}
+      </div>
+      {error && <Notice tone="bad">{error}</Notice>}
+      {before !== null && (
+        <p role="status" className="text-sm text-muted">
+          This is a suggestion. Check the facts, then save.
+          {problems.length > 0 && ` To fix: ${problems.join("; ")}.`}
+        </p>
+      )}
+    </div>
+  );
+}
 
 export function MediaView({ media }: { media: Media }) {
   const src = `/api/media/${media.id}`;
@@ -41,11 +103,11 @@ export function Editor({
   );
   const [media, setMedia] = useState(variant.media);
   const { busy, error, run } = useAction();
+  const written = (): Content =>
+    Object.fromEntries(spec.fields.map((f) => [f.key, f.kind === "list" ? lines(draft[f.key]) : draft[f.key]]));
   const save = () =>
     run(async () => {
-      const content: Content = Object.fromEntries(
-        spec.fields.map((f) => [f.key, f.kind === "list" ? lines(draft[f.key]) : draft[f.key]]),
-      );
+      const content = written();
       const body = { content, media_ids: media.map((m) => m.id), content_hash: variant.content_hash };
       await api("PUT", `/variants/${variant.id}`, body);
       await onSaved();
@@ -82,9 +144,19 @@ export function Editor({
           f.help,
         ].filter(Boolean);
         return (
-          <Labeled key={f.key} label={f.label} help={help.join(". ")}>
-            {f.kind === "textarea" ? <textarea rows={f.key === "text" ? 9 : 4} {...props} /> : <input {...props} />}
-          </Labeled>
+          <div key={f.key}>
+            <Labeled label={f.label} help={help.join(". ")}>
+              {f.kind === "textarea" ? <textarea rows={f.key === "text" ? 9 : 4} {...props} /> : <input {...props} />}
+            </Labeled>
+            {IMPROVABLE.includes(f.key) && (
+              <Improve
+                label={f.label}
+                value={draft[f.key]}
+                ask={(wish) => api("POST", `/variants/${variant.id}/improve`, { field: f.key, content: written(), wish })}
+                onChange={(value) => setDraft((d) => ({ ...d, [f.key]: value }))}
+              />
+            )}
+          </div>
         );
       })}
       <div>

@@ -6,9 +6,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app import review
-from app.agents.quality import blocking
+from app.agents import improve
+from app.agents.quality import blocking, check_rules
+from app.agents.runs import agent_run
 from app.agents.suggestions import suggestions_for
 from app.db import get_db
+from app.graphs.context import brand_context, research_context
+from app.llm.base import LLMError
 from app.models import (
     Approval,
     AuditLog,
@@ -22,8 +26,8 @@ from app.models import (
     User,
     VariantStatus,
 )
-from app.platforms.specs import rendered_text
-from app.schemas import ApproveRequest, ChangeRequest, ResolveRequest, ScheduleRequest, VariantUpdate
+from app.platforms.specs import SPECS, rendered_text
+from app.schemas import ApproveRequest, ChangeRequest, ImproveRequest, ResolveRequest, ScheduleRequest, VariantUpdate
 from app.security import current_user, require_brand, require_item, require_variant
 from app.workers.tasks import advance_content, enqueue, publish
 
@@ -121,8 +125,6 @@ def review_queue(brand_id: uuid.UUID, user: User = Depends(current_user), db: Se
 
 @router.get("/content/{item_id}")
 def get_item(item_id: uuid.UUID, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    from app.graphs.context import research_context
-
     item = require_item(db, user, item_id)
     ids = [v.id for v in item.variants]
     history = db.execute(
@@ -189,6 +191,32 @@ def edit_variant(
     review.edit(db, user, variant, body.content, body.media_ids, body.content_hash)
     db.commit()
     return _variant_response(db, variant_id)
+
+
+@router.post("/variants/{variant_id}/improve")
+def improve_field(
+    variant_id: uuid.UUID,
+    body: ImproveRequest,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    """A suggestion for the editor. Nothing is saved, so an approval stays as it is until the person saves."""
+    v = require_variant(db, user, variant_id, Role.EDITOR)
+    if body.field not in {f.key for f in SPECS[v.platform].fields}:
+        raise HTTPException(422, f"{SPECS[v.platform].label} posts do not have this part")
+    draft = review.clean_content(v.platform, body.content)
+    brand, research = brand_context(db, v.brand), research_context(db, v.item.campaign_id)
+    platform, media, ids = v.platform, v.media, (v.brand_id, v.item.campaign_id, v.item_id)
+    db.rollback()  # do not hold a connection while waiting for the model
+    try:
+        with agent_run("improve", *ids) as llm:
+            value = improve.run(llm, brand, platform, body.field, draft, body.wish, research)
+    except LLMError as exc:
+        raise HTTPException(502, str(exc)) from exc
+    if not value:
+        raise HTTPException(502, "The suggestion came back empty. Try again.")
+    after = check_rules(platform, draft | {body.field: value}, media, brand["banned_words"])
+    return {"value": value, "problems": blocking({"issues": after})}
 
 
 @router.post("/variants/{variant_id}/approve")

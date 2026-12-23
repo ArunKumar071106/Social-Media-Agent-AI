@@ -124,6 +124,12 @@ class FakeLLM:
         }[platform]
         return {"text": f"{m['hook']}\n\n{m['body']}\n\n{ending}", **brief}
 
+    def _improve(self, p: Prompt) -> dict:
+        post, field = p.context["post"], p.task.split(":")[1]
+        if field == "hashtags":
+            return {"hashtags": [*post["hashtags"][:1], "SmallTeams"]}
+        return {"text": f"Start small. {post[field]}"}
+
     def _qa(self, p: Prompt) -> dict:
         return {"issues": []}
 

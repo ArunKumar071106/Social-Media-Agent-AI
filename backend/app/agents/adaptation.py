@@ -7,8 +7,10 @@ from app.platforms.specs import SPECS
 
 INSTRUCTIONS = """
 You are the Platform Adaptation Agent. Rewrite the master content as a native {label} post, not a copy
-paste. {guidance} Respect every length limit in the schema. Put hashtags only in the hashtags field,
-without the # sign. Add no facts that are not in the master content.
+paste. {guidance} Respect every length limit in the schema. The first line must make sense on its own,
+because many readers see only that. Put hashtags only in the hashtags field, without the # sign. Choose
+specific hashtags people interested in this subject follow, not broad ones such as technology, business or
+innovation. Add no facts that are not in the master content.
 """
 
 

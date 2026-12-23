@@ -15,18 +15,46 @@ import type { Brand, Item, Variant } from "@/lib/types";
 
 const WORKING = ["queued", "generating", "finalizing"];
 
+function Part({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <section>
+      <h3 className="mb-1 text-sm font-semibold text-muted">{label}</h3>
+      {children}
+    </section>
+  );
+}
+
+/** Caption and hashtags come from the server's preview, so together they are exactly what would be posted. */
 function Post({ variant }: { variant: Variant }) {
   const spec = usePlatforms()(variant.platform);
-  const extra = spec.fields.filter((f) => !["text", "hashtags"].includes(f.key) && variant.content[f.key]);
+  const field = (key: string) => spec.fields.find((f) => f.key === key);
+  const caption = String(variant.content.text ?? "").trim();
+  const separate = variant.platform === "youtube"; // its tags are not part of the text
+  const tags = separate
+    ? ((variant.content.hashtags as string[]) ?? []).join(", ")
+    : variant.preview.slice(caption.length).trim();
   return (
-    <div className="space-y-4">
-      {variant.platform === "youtube" && <p className="text-lg font-semibold">{variant.content.title}</p>}
-      <p className="max-w-prose wrap-anywhere whitespace-pre-wrap">{variant.preview}</p>
-      {variant.media.map((m) => (
-        <MediaView key={m.id} media={m} />
-      ))}
-      {extra
-        .filter((f) => f.key !== "title")
+    <div className="space-y-5">
+      {variant.content.title && <Part label="Title"><p className="text-lg font-semibold">{variant.content.title}</p></Part>}
+      <Part label={field("text")!.label}>
+        <p className="max-w-prose wrap-anywhere whitespace-pre-wrap">{caption}</p>
+      </Part>
+      {tags && (
+        <Part label={field("hashtags")!.label}>
+          <p className="wrap-anywhere text-accent">{tags}</p>
+        </Part>
+      )}
+      {variant.media.length > 0 && (
+        <Part label="Images and video">
+          <div className="space-y-4">
+            {variant.media.map((m) => (
+              <MediaView key={m.id} media={m} />
+            ))}
+          </div>
+        </Part>
+      )}
+      {spec.fields
+        .filter((f) => !["title", "text", "hashtags"].includes(f.key) && variant.content[f.key])
         .map((f) => (
           <details key={f.key} className="rounded-md bg-sunken px-4 py-3 text-sm">
             <summary className="cursor-pointer font-semibold">
@@ -234,6 +262,10 @@ export default function Page() {
           </div>
           <div className="grid items-start gap-5 lg:grid-cols-[3fr_2fr]">
             <div className="space-y-5">
+              <Panel title="Post idea">
+                <p>{item.angle}</p>
+                <p className="mt-1 text-sm text-muted">Topic: {item.pillar}</p>
+              </Panel>
               <Panel
                 title={editing ? "Edit" : "Post"}
                 action={editable && !editing && <Button onClick={() => setEditing(true)}>Edit</Button>}

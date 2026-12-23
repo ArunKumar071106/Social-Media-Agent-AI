@@ -62,6 +62,14 @@ class MasterContent(BaseModel):
     visual_brief: str
 
 
+class ImprovedText(BaseModel):
+    text: str
+
+
+class ImprovedTags(BaseModel):
+    hashtags: list[str]
+
+
 class Suggestion(BaseModel):
     change: str
     reason: str
