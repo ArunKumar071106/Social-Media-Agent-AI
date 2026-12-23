@@ -1,0 +1,127 @@
+"use client";
+
+import { useState } from "react";
+import { api } from "@/lib/api";
+import { lines } from "@/lib/format";
+import type { Content, Media, PlatformSpec, Variant } from "@/lib/types";
+import { Button, INPUT, Labeled, Notice, useAction } from "./ui";
+
+const MAX_MB = 50;
+
+export function MediaView({ media }: { media: Media }) {
+  const src = `/api/media/${media.id}`;
+  return media.content_type.startsWith("video/") ? (
+    <video src={src} controls className="max-h-80 rounded-md" />
+  ) : (
+    // eslint-disable-next-line @next/next/no-img-element -- private, per-user files cannot go through the optimiser
+    <img src={src} alt={media.filename} className="max-h-80 rounded-md" />
+  );
+}
+
+export function Editor({
+  variant,
+  spec,
+  brandId,
+  onClose,
+  onSaved,
+}: {
+  variant: Variant;
+  spec: PlatformSpec;
+  brandId: string;
+  onClose: () => void;
+  onSaved: () => Promise<unknown>;
+}) {
+  const [draft, setDraft] = useState<Record<string, string>>(() =>
+    Object.fromEntries(
+      spec.fields.map((f) => {
+        const value = variant.content[f.key] ?? "";
+        return [f.key, Array.isArray(value) ? value.join(", ") : value];
+      }),
+    ),
+  );
+  const [media, setMedia] = useState(variant.media);
+  const { busy, error, run } = useAction();
+  const save = () =>
+    run(async () => {
+      const content: Content = Object.fromEntries(
+        spec.fields.map((f) => [f.key, f.kind === "list" ? lines(draft[f.key]) : draft[f.key]]),
+      );
+      const body = { content, media_ids: media.map((m) => m.id), content_hash: variant.content_hash };
+      await api("PUT", `/variants/${variant.id}`, body);
+      await onSaved();
+      onClose();
+    });
+  const upload = (file: File) =>
+    run(async () => {
+      if (file.size > MAX_MB * 1024 * 1024) throw new Error(`Files can be up to ${MAX_MB} MB`);
+      const form = new FormData();
+      form.append("file", file);
+      const added = await api<Media>("POST", `/brands/${brandId}/media`, form);
+      setMedia((m) => [...m, added]);
+    });
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save();
+      }}
+    >
+      {variant.approval && (
+        <Notice tone="wait">Saving a change withdraws the approval{variant.publish_at && " and the schedule"}.</Notice>
+      )}
+      {spec.fields.map((f) => {
+        const props = {
+          className: INPUT,
+          value: draft[f.key],
+          onChange: (e: { target: { value: string } }) => setDraft({ ...draft, [f.key]: e.target.value }),
+        };
+        const help = [
+          f.kind === "list" && "Separate with commas",
+          f.max_length && f.max_length < 10000 && `Up to ${f.max_length} characters`,
+          f.help,
+        ].filter(Boolean);
+        return (
+          <Labeled key={f.key} label={f.label} help={help.join(". ")}>
+            {f.kind === "textarea" ? <textarea rows={f.key === "text" ? 9 : 4} {...props} /> : <input {...props} />}
+          </Labeled>
+        );
+      })}
+      <div>
+        <Labeled label="Images and video" help={`JPEG, PNG, WebP or MP4, up to ${MAX_MB} MB`}>
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp,video/mp4"
+            className="block text-sm"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) upload(file);
+              e.target.value = "";
+            }}
+          />
+        </Labeled>
+        <ul className="mt-2 space-y-1 text-sm">
+          {media.map((m) => (
+            <li key={m.id} className="flex items-center gap-3">
+              {m.filename}
+              <button
+                type="button"
+                className="font-semibold text-bad"
+                onClick={() => setMedia(media.filter((x) => x.id !== m.id))}
+              >
+                Remove
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+      {error && <Notice tone="bad">{error}</Notice>}
+      <div className="flex gap-2">
+        <Button tone="primary" type="submit" disabled={busy}>
+          Save changes
+        </Button>
+        <Button onClick={onClose}>Discard</Button>
+      </div>
+    </form>
+  );
+}

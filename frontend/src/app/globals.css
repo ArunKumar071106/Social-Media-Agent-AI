@@ -1,0 +1,92 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light dark;
+  --canvas: #eef1f3;
+  --panel: #ffffff;
+  --sunken: #f5f7f8;
+  --ink: #16202b;
+  --muted: #566372;
+  --line: #d6dce2;
+  --accent: #2a4fd0;
+  --on-accent: #ffffff;
+  --accent-soft: #e4eafc;
+  --good: #14693f;
+  --good-soft: #dcf2e5;
+  --wait: #825200;
+  --wait-soft: #fcedcb;
+  --bad: #ab2626;
+  --bad-soft: #fbe3e2;
+  --bar: #2a78d6;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #10161d;
+    --panel: #18212b;
+    --sunken: #131b23;
+    --ink: #e8edf2;
+    --muted: #9cabba;
+    --line: #2d3946;
+    --accent: #93adff;
+    --on-accent: #0e1838;
+    --accent-soft: #212e52;
+    --good: #75d6a0;
+    --good-soft: #16382a;
+    --wait: #f0c264;
+    --wait-soft: #3c2f14;
+    --bad: #ff9d98;
+    --bad-soft: #442224;
+    --bar: #3987e5;
+  }
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-panel: var(--panel);
+  --color-sunken: var(--sunken);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-wait: var(--wait);
+  --color-wait-soft: var(--wait-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-bar: var(--bar);
+  --font-sans: "Instrument Sans Variable", system-ui, sans-serif;
+}
+
+@layer base {
+  body {
+    @apply bg-canvas font-sans text-[15px] leading-relaxed text-ink antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

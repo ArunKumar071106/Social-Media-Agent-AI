@@ -1,0 +1,83 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  "base64",
+);
+const shots = process.env.SCREENSHOT_DIR;
+async function shot(page: Page, name: string) {
+  if (shots) await page.screenshot({ path: `${shots}/${name}.png`, fullPage: true });
+}
+
+test("a post goes from idea to simulated publishing only after a person approves it", async ({ page }) => {
+  const problems: string[] = [];
+  page.on("pageerror", (e) => problems.push(e.message));
+
+  await page.goto("/");
+  await expect(page).toHaveURL(/login/);
+  await page.getByLabel("Email").fill("owner@codedock.example");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { name: "CodeDock", exact: true })).toBeVisible();
+  await expect(page.getByText("Demo AI.")).toBeVisible();
+
+  await page.getByRole("link", { name: "New campaign" }).click();
+  const goal = `Help founders plan their first AI feature ${Date.now()}`;
+  await page.getByLabel("What should this campaign achieve?").fill(goal);
+  await page.getByLabel("Number of posts").fill("2");
+  await page.getByRole("button", { name: "Start campaign" }).click();
+  await expect(page.getByRole("heading", { name: goal })).toBeVisible();
+  await expect(page.getByText("Needs review")).toHaveCount(2);
+  await shot(page, "1-campaign");
+
+  await page.getByRole("main").locator("a[href^='/review/']").first().click();
+  await page.getByRole("tab", { name: /LinkedIn/ }).click();
+  await expect(page.getByRole("button", { name: "Schedule", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Publish now" })).toHaveCount(0);
+  await shot(page, "2-review");
+
+  await page.getByRole("button", { name: "Approve LinkedIn" }).click();
+  await expect(page.getByText(/Approved by/)).toBeVisible();
+
+  // An edit after approval must withdraw it.
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(page.getByText("Saving a change withdraws the approval")).toBeVisible();
+  await page.getByLabel("Post", { exact: false }).first().fill("Start with one small, real problem.");
+  const image = Buffer.concat([PNG, Buffer.alloc(12_000_000)]); // larger than the proxy's default limit
+  await page.getByLabel("Images and video").setInputFiles({ name: "chart.png", mimeType: "image/png", buffer: image });
+  await expect(page.getByText("chart.png")).toBeVisible();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByRole("img", { name: "chart.png" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Approve LinkedIn" })).toBeVisible();
+  await expect(page.getByText(/Approved by/)).toHaveCount(0);
+  await expect(page.getByText(/facts were not/)).toBeVisible();
+
+  await page.getByRole("button", { name: "Approve LinkedIn" }).click();
+  await page.locator("button[aria-pressed]").first().click();
+  await shot(page, "3-approved");
+  await page.getByRole("button", { name: "Schedule", exact: true }).click();
+  await expect(page.getByText(/Scheduled for/)).toBeVisible();
+
+  await page.getByRole("link", { name: "Calendar" }).click();
+  await expect(page.getByRole("heading", { name: "Scheduled" })).toBeVisible();
+  await shot(page, "4-calendar");
+  await page.getByRole("main").locator("a[href*='platform=linkedin']").first().click();
+
+  await page.getByRole("button", { name: "Publish now" }).click();
+  await page.getByRole("button", { name: "Yes, publish now" }).click();
+  await expect(page.getByText("Simulated. Nothing was posted to LinkedIn.")).toBeVisible();
+
+  await page.getByRole("link", { name: "Analytics" }).click();
+  await expect(page.getByText("Simulated numbers.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Engagement rate by platform" })).toBeVisible();
+  await expect(page.getByText("highest engagement rate so far")).toBeVisible();
+  await shot(page, "5-analytics");
+
+  await page.getByRole("link", { name: "Dashboard" }).click();
+  await expect(page.getByRole("heading", { name: "Waiting for your approval" })).toBeVisible();
+  await expect(page.getByRole("main").locator("a[href^='/review/']").first()).toBeVisible();
+  await shot(page, "6-dashboard");
+  await page.getByRole("link", { name: "Brand", exact: true }).click();
+  await expect(page.getByText("This is placeholder text")).toBeVisible();
+  await shot(page, "7-brand");
+  expect(problems).toEqual([]);
+});
