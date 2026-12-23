@@ -77,6 +77,7 @@ def variants_json(db: Session, variants: list[ContentVariant]) -> list[dict]:
 def item_summary(item: ContentItem) -> dict:
     return {
         "id": item.id,
+        "brand_id": item.brand_id,
         "campaign_id": item.campaign_id,
         "title": item.title,
         "angle": item.angle,

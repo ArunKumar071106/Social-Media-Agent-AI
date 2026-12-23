@@ -103,7 +103,9 @@ def edit(db: Session, user: User, variant: ContentVariant, content: dict, media_
         return
     _void_approval(db, variant, V.IN_REVIEW, "edited")
     variant.content, variant.media = content, media
-    variant.qa = report(check_rules(variant.platform, content, media, variant.brand.profile.banned_words))
+    # Only the rules run again here, so say that the facts in this version were not checked.
+    rules = check_rules(variant.platform, content, media, variant.brand.profile.banned_words)
+    variant.qa = {**report(rules), "edited": True}
     if item.status == ItemStatus.REJECTED:
         item.status = ItemStatus.COMPLETED
     audit.record(db, "edited", **_who(variant, user))
