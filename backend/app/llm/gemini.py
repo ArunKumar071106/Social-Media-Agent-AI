@@ -1,6 +1,7 @@
 """Google Gemini. Check your key and model names with: python -m app.llm.gemini"""
 
 import re
+import sys
 from typing import Any
 
 from google import genai
@@ -119,4 +120,11 @@ def check() -> None:
 
 
 if __name__ == "__main__":
-    check()
+    if not get_settings().gemini_api_key:
+        sys.exit("GEMINI_API_KEY is not set. Add it to .env and try again.")
+    try:
+        check()
+    except errors.APIError as exc:
+        sys.exit(f"Gemini refused the request ({exc.code}): {exc.message}")
+    except LLMError as exc:
+        sys.exit(str(exc))
