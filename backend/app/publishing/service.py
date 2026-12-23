@@ -4,18 +4,21 @@ The order matters. The attempt is committed before the platform is called, so a 
 a second post: a variant left in `publishing` goes to a person instead of being retried.
 """
 
+import hashlib
 import logging
 import uuid
 from datetime import timedelta
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app import audit
+from app.crypto import decrypt
 from app.db import transaction
 from app.models import (
     Approval,
     ContentVariant,
+    MediaAsset,
     Metric,
     PlatformConnection,
     Publication,
@@ -23,9 +26,10 @@ from app.models import (
     VariantStatus,
     now,
 )
-from app.platforms.base import Post, PublishRejected
+from app.platforms.base import Account, Post, PublishRejected
 from app.platforms.registry import get_adapter
 from app.platforms.specs import rendered_text
+from app.storage import get_storage
 
 log = logging.getLogger(__name__)
 # A post this late (for example after an outage) goes back to a person instead of out.
@@ -54,7 +58,9 @@ def publish_variant(variant_id: uuid.UUID) -> str:
     post, adapter_name = claimed
     try:
         adapter = get_adapter(adapter_name)
-        result = adapter.publish(post)
+        with transaction() as db:
+            account = account_for(db, post.key)
+        result = adapter.publish(post, account)
     except PublishRejected as exc:
         return _finish(variant_id, VariantStatus.FAILED, error=str(exc))
     except Exception as exc:
@@ -76,7 +82,16 @@ def publish_variant(variant_id: uuid.UUID) -> str:
 
 def _claim(variant_id: uuid.UUID) -> tuple[Post, str] | str:
     with transaction() as db:
-        variant = db.get(ContentVariant, variant_id, with_for_update=True)
+        unlocked = db.get(ContentVariant, variant_id)
+        if unlocked is None:
+            return "skipped"
+        # Hold the connection still first, in the same order as app/connections.py.
+        connection = db.scalar(
+            select(PlatformConnection)
+            .where(PlatformConnection.brand_id == unlocked.brand_id, PlatformConnection.platform == unlocked.platform)
+            .with_for_update(read=True)
+        )
+        variant = db.get(ContentVariant, variant_id, with_for_update=True, populate_existing=True)
         if variant is None or variant.status != VariantStatus.SCHEDULED:
             return "skipped"
         schedule = db.get(Schedule, variant_id)
@@ -110,20 +125,47 @@ def _claim(variant_id: uuid.UUID) -> tuple[Post, str] | str:
         variant.status = VariantStatus.PUBLISHING
         db.delete(schedule)
         audit.record(db, "publishing", **who, approval_id=str(approval.id))
-        connection = db.scalar(
-            select(PlatformConnection).where(
-                PlatformConnection.brand_id == variant.brand_id,
-                PlatformConnection.platform == variant.platform,
-            )
-        )
+        publication.adapter = connection.adapter if connection else "none"
+        publication.account_id = connection.account_id if connection else ""
         post = Post(
             key=publication.id,
             platform=variant.platform,
             text=rendered_text(variant.platform, variant.content),
             content=variant.content,
             media=variant.media,
+            load=load_media,
         )
-        return post, connection.adapter if connection else "none"
+        return post, publication.adapter
+
+
+def account_for(db: Session, publication_id: uuid.UUID) -> Account:
+    """The account a publication belongs to, with its token if that account is still connected."""
+    publication = db.get(Publication, publication_id)
+    if publication.adapter == "mock":
+        return Account()
+    connection = db.scalar(
+        select(PlatformConnection).where(
+            PlatformConnection.brand_id == publication.brand_id,
+            PlatformConnection.platform == publication.platform,
+            PlatformConnection.adapter == publication.adapter,
+            PlatformConnection.account_id == publication.account_id,
+        )
+    )
+    if connection is None or not connection.tokens:
+        raise PublishRejected("The account is no longer connected")
+    if connection.token_expires_at and connection.token_expires_at <= now():
+        raise PublishRejected("Access has expired. An owner needs to reconnect the account on the Brand page.")
+    return Account(publication.account_id, decrypt(connection.tokens)["access_token"])
+
+
+def load_media(media: dict) -> bytes:
+    with transaction() as db:
+        asset = db.get(MediaAsset, uuid.UUID(media["id"]))
+        key = asset.storage_key if asset else None
+    data = get_storage().get(key) if key else b""
+    if hashlib.sha256(data).hexdigest() != media["sha256"]:
+        raise PublishRejected("The media file is not the one that was approved")
+    return data
 
 
 def _finish(variant_id: uuid.UUID, status: VariantStatus, **values) -> str:
@@ -165,14 +207,8 @@ def flag_stuck() -> int:
 
 def collect_metrics(brand_id: uuid.UUID) -> int:
     with transaction() as db:
-        rows = db.execute(
-            select(Publication, PlatformConnection.adapter)
-            .join(
-                PlatformConnection,
-                (PlatformConnection.brand_id == Publication.brand_id)
-                & (PlatformConnection.platform == Publication.platform),
-            )
-            .where(
+        publications = db.scalars(
+            select(Publication).where(
                 Publication.brand_id == brand_id,
                 Publication.status == VariantStatus.PUBLISHED,
                 Publication.external_id != "",
@@ -180,15 +216,21 @@ def collect_metrics(brand_id: uuid.UUID) -> int:
             )
         ).all()
     saved = 0
-    for publication, adapter_name in rows:
+    for p in publications:
         try:
-            numbers = get_adapter(adapter_name).metrics(
-                publication.platform, publication.external_id, publication.published_at
-            )
-        except Exception:
-            log.exception("Could not collect metrics for publication %s", publication.id)
+            with transaction() as db:
+                account = account_for(db, p.id)
+            numbers = get_adapter(p.adapter).metrics(p.platform, p.external_id, p.published_at, account)
+        except Exception as exc:
+            log.warning("Could not collect metrics for publication %s: %s", p.id, exc)
             continue
         with transaction() as db:
-            db.add(Metric(publication_id=publication.id, simulated=publication.simulated, **vars(numbers)))
+            db.add(Metric(publication_id=p.id, simulated=p.simulated, **vars(numbers)))
         saved += 1
     return saved
+
+
+def forget_old_metrics() -> None:
+    """LinkedIn allows Page reporting data to be kept for one year."""
+    with transaction() as db:
+        db.execute(delete(Metric).where(Metric.collected_at < now() - timedelta(days=365)))

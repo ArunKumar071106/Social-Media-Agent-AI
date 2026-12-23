@@ -87,13 +87,41 @@ you own CodeDock.
   `docker-compose.yml` are for local use only.
 - Run exactly one `beat` process.
 
-## Connect a real platform
+## Post to LinkedIn for real
+
+LinkedIn posts stay simulated until an owner connects a Page.
+
+1. Get access to LinkedIn's **Community Management API** for a new developer app. `docs/linkedin-plan.md` lists what
+   LinkedIn asks for.
+2. In that app, add the redirect URL `<PUBLIC_URL>/api/linkedin/callback`.
+3. Set up Google sign-in. The server refuses to start with LinkedIn and without it, because development sign-in has
+   no password.
+4. Create an encryption key and put it in `.env` as `TOKEN_ENCRYPTION_KEY`, with `LINKEDIN_CLIENT_ID` and
+   `LINKEDIN_CLIENT_SECRET`. Keep a copy: if the key is lost, every Page must be connected again.
+
+   ```bash
+   make token-key
+   ```
+
+5. Restart, open **Brand**, choose **Connect LinkedIn** and pick the Page.
+
+Good to know:
+
+- Connecting, changing or disconnecting a Page sends approved and scheduled LinkedIn posts back to review. An approval
+  is only valid for the account it was given for, and the database enforces this.
+- Text posts and JPEG or PNG images work. Video and GIF do not yet, and cannot be approved for LinkedIn.
+- Access ends after about 60 days. It renews itself if LinkedIn enables that for your app; otherwise the app warns
+  you 14 days before and an owner reconnects.
+- If LinkedIn does not answer clearly, the post is marked **Check platform** and is never sent again by itself.
+- Results from LinkedIn are kept for one year and are not sent to Gemini. Insights about them use plain rules.
+
+## Add another platform
 
 1. Write an adapter that implements `backend/app/platforms/base.py`. Raise `PublishRejected` only when the
    platform certainly did not post.
-2. Register it in `backend/app/platforms/registry.py` and set `adapter` on the brand's row in
-   `platform_connections`.
-3. Store access tokens encrypted. This version stores none.
+2. Register it in `backend/app/platforms/registry.py`.
+3. Connect accounts through `change_account` in `backend/app/connections.py`, which withdraws old approvals and
+   takes encrypted tokens.
 
 Once real results exist for a brand, simulated numbers are ignored.
 
@@ -121,4 +149,14 @@ cd frontend && npm install && npm run dev
 ```
 
 `make test` runs the backend tests and **wipes `smm_test`**. `make lint` checks both sides. `make e2e` runs the
-browser test against a running stack with demo AI.
+browser test against a running stack with demo AI. The LinkedIn browser test is skipped unless
+`FAKE_LINKEDIN` is set. To run it, start `uv run uvicorn tests.fake_linkedin:app --port 9100` in `backend`, then start
+the API and the worker with these, plus a `TOKEN_ENCRYPTION_KEY`:
+
+```bash
+export ENV=test LLM_MODE=fake LINKEDIN_CLIENT_ID=app-id LINKEDIN_CLIENT_SECRET=app-secret LINKEDIN_API_URL=http://localhost:9100 LINKEDIN_AUTH_URL=http://localhost:9100/oauth/v2
+```
+
+```bash
+cd frontend && FAKE_LINKEDIN=http://localhost:9100 npm run e2e
+```

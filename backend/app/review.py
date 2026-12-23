@@ -38,7 +38,7 @@ def _who(variant: ContentVariant, user: User) -> dict:
     return {"brand_id": variant.brand_id, "variant_id": variant.id, "user_id": user.id}
 
 
-def _void_approval(db: Session, variant: ContentVariant, new_status: V, reason: str) -> None:
+def void_approval(db: Session, variant: ContentVariant, new_status: V, reason: str) -> None:
     """Withdraws approval and any schedule. The variant leaves the approved states first."""
     variant.status = new_status
     variant.time_suggestions = []
@@ -101,7 +101,7 @@ def edit(db: Session, user: User, variant: ContentVariant, content: dict, media_
     content, media = clean_content(variant.platform, content), _media(db, variant, media_ids)
     if content == variant.content and media == variant.media:
         return
-    _void_approval(db, variant, V.IN_REVIEW, "edited")
+    void_approval(db, variant, V.IN_REVIEW, "edited")
     variant.content, variant.media = content, media
     # Only the rules run again here, so say that the facts in this version were not checked.
     rules = check_rules(variant.platform, content, media, variant.brand.profile.banned_words)
@@ -111,12 +111,21 @@ def edit(db: Session, user: User, variant: ContentVariant, content: dict, media_
     audit.record(db, "edited", **_who(variant, user))
 
 
+def media_problems(variant: ContentVariant) -> list[str]:
+    if variant.platform != "linkedin":
+        return []
+    unsupported = [m["filename"] for m in variant.media if m["content_type"] not in ("image/jpeg", "image/png")]
+    return (
+        [f"LinkedIn posts can only use JPEG or PNG images for now: {', '.join(unsupported)}"] if unsupported else []
+    )
+
+
 def approve(db: Session, user: User, variant: ContentVariant, seen: str) -> bool:
     if variant.item.status in WRITING or variant.status != V.IN_REVIEW:
         raise _refuse("This post is not waiting for review")
     if seen != variant.content_hash:
         raise _refuse("This post changed since you opened it. Reload and review the latest version.")
-    if problems := blocking(variant.qa):
+    if problems := blocking(variant.qa) + media_problems(variant):
         raise _refuse("Fix this before approving: " + "; ".join(problems))
     db.add(Approval(variant_id=variant.id, approved_by=user.id, content_hash=variant.content_hash))
     db.flush()
@@ -128,7 +137,7 @@ def approve(db: Session, user: User, variant: ContentVariant, seen: str) -> bool
 def reject(db: Session, user: User, variant: ContentVariant) -> bool:
     if variant.item.status in WRITING or variant.status not in EDITABLE:
         raise _refuse("This post can no longer be rejected")
-    _void_approval(db, variant, V.REJECTED, "rejected")
+    void_approval(db, variant, V.REJECTED, "rejected")
     audit.record(db, "rejected", **_who(variant, user))
     return _settle(db, variant.item)
 
@@ -147,7 +156,7 @@ def request_changes(db: Session, user: User, item: ContentItem, notes: str) -> N
     if any(v.status not in EDITABLE for v in variants):
         raise _refuse("Part of this post is already published. Edit the remaining versions instead.")
     for v in variants:
-        _void_approval(db, v, V.DRAFT, "changes requested")
+        void_approval(db, v, V.DRAFT, "changes requested")
         audit.record(db, "changes_requested", **_who(v, user), notes=notes)
     item.review_notes = notes
     if item.status == ItemStatus.IN_REVIEW:
@@ -211,5 +220,11 @@ def resolve(db: Session, user: User, variant: ContentVariant, outcome: str, url:
         publication.status = variant.status = V.PUBLISHED
         publication.published_at, publication.url = publication.started_at, url
     else:
-        publication.status, variant.status = V.FAILED, V.APPROVED
+        publication.status = V.FAILED
+        # The account may have changed since the attempt. Only an approval for today's account still counts.
+        variant.status = V.IN_REVIEW
+        db.flush()
+        db.refresh(variant)
+        if valid_approval(db, variant):
+            variant.status = V.APPROVED
     audit.record(db, "resolved", **_who(variant, user), outcome=outcome)

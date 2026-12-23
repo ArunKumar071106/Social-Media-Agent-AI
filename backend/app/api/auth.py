@@ -41,6 +41,7 @@ def public_config():
         "demo_ai": not s.use_gemini,
         "google_login": s.google_login_enabled,
         "dev_login": s.dev_login_enabled,
+        "linkedin": s.linkedin_enabled,
         "platforms": specs_json(),
     }
 

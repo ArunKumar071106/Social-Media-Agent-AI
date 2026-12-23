@@ -1,4 +1,4 @@
-.PHONY: up down test lint e2e check-gemini
+.PHONY: up down test lint e2e check-gemini token-key
 
 up:            ## Start everything on http://localhost:3000
 	docker compose up --build
@@ -18,3 +18,6 @@ e2e:           ## Browser test against a running stack with demo AI
 
 check-gemini:  ## Check the Gemini key, model names, structured output and search
 	cd backend && uv run python -m app.llm.gemini
+
+token-key:     ## Create a TOKEN_ENCRYPTION_KEY for .env
+	@cd backend && uv run python -m app.crypto

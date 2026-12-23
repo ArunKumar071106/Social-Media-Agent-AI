@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { LinkedInPanel } from "@/components/linkedin";
 import { Button, INPUT, Labeled, Notice, PageTitle, Panel, useAction } from "@/components/ui";
 import { api, useApi } from "@/lib/api";
 import { lines } from "@/lib/format";
@@ -232,6 +233,9 @@ export default function Page() {
           <Profile key={brand.id} brand={brand} onSaved={reloadBrands} />
         </Panel>
         <div className="space-y-5">
+          <Suspense>
+            <LinkedInPanel key={`linkedin-${brand.id}`} brand={brand} />
+          </Suspense>
           <Team key={brand.organization.id} brand={brand} />
           <AddBrand key={brand.id} />
         </div>

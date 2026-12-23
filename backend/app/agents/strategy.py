@@ -9,8 +9,8 @@ WEIGHTS = {"relevance": 0.35, "audience_fit": 0.25, "trend_strength": 0.20, "nov
 INSTRUCTIONS = """
 You are the Strategy Agent. Propose distinct content topics that move the campaign goal forward. Return
 exactly `ideas_wanted` topics. Copy `pillar` exactly from the brand topics. Base trend_strength on the
-research provided and score it low when evidence is thin. Avoid repeating recent content. Use past
-performance insights when they are given. Score honestly; do not make everything a 9.
+research provided and score it low when evidence is thin. Avoid repeating recent content.
+Score honestly; do not make everything a 9.
 """
 
 

@@ -140,6 +140,25 @@ class PlatformConnection(Base):
     platform: Mapped[str] = mapped_column(String(20))
     adapter: Mapped[str] = mapped_column(String(40), default="mock")
     handle: Mapped[str] = mapped_column(String(200), default="")
+    # Changing adapter or account_id changes every fingerprint. Use app/connections.py, never set them directly.
+    account_id: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    connected_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    connected_at: Mapped[datetime | None] = ts()
+    tokens: Mapped[str] = mapped_column(Text, default="", server_default="")  # encrypted
+    token_expires_at: Mapped[datetime | None] = ts()
+
+
+class OAuthGrant(Base):
+    """A finished consent, waiting briefly for the person to choose which account to connect."""
+
+    __tablename__ = "oauth_grants"
+    id: Mapped[uuid.UUID] = pk()
+    brand_id: Mapped[uuid.UUID] = fk("brands.id")
+    user_id: Mapped[uuid.UUID] = fk("users.id")
+    tokens: Mapped[str] = mapped_column(Text)  # encrypted
+    token_expires_at: Mapped[datetime] = ts()
+    accounts: Mapped[list] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = ts(default=now)
 
 
 class Campaign(Base):
@@ -251,6 +270,9 @@ class Publication(Base):
     variant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("content_variants.id", ondelete="CASCADE"), unique=True)
     brand_id: Mapped[uuid.UUID] = fk("brands.id")
     platform: Mapped[str] = mapped_column(String(20))
+    # Where it went, which may differ from what is connected now.
+    adapter: Mapped[str] = mapped_column(String(40), default="mock", server_default="mock")
+    account_id: Mapped[str] = mapped_column(String(200), default="", server_default="")
     status: Mapped[str] = mapped_column(String(20))
     attempts: Mapped[int] = mapped_column(default=1)
     started_at: Mapped[datetime] = ts(default=now)

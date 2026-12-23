@@ -15,6 +15,7 @@ from app.models import (
     ContentItem,
     ContentVariant,
     ItemStatus,
+    PlatformConnection,
     Publication,
     Role,
     Schedule,
@@ -33,6 +34,11 @@ def variants_json(db: Session, variants: list[ContentVariant]) -> list[dict]:
     ids = [v.id for v in variants]
     schedules = {s.variant_id: s for s in db.scalars(select(Schedule).where(Schedule.variant_id.in_(ids)))}
     posts = {p.variant_id: p for p in db.scalars(select(Publication).where(Publication.variant_id.in_(ids)))}
+    brands = {v.brand_id for v in variants}
+    accounts = {
+        (c.brand_id, c.platform): c
+        for c in db.scalars(select(PlatformConnection).where(PlatformConnection.brand_id.in_(brands)))
+    }
     approvals = {
         a.variant_id: (a, name or email)
         for a, name, email in db.execute(
@@ -45,9 +51,12 @@ def variants_json(db: Session, variants: list[ContentVariant]) -> list[dict]:
     result = []
     for v in variants:
         s, p, (a, approver) = schedules.get(v.id), posts.get(v.id), approvals.get(v.id, (None, ""))
+        account = accounts.get((v.brand_id, v.platform))
         result.append(
             {
                 "id": v.id,
+                # The real account this would be posted to, or null when posting is simulated.
+                "real_account": account.handle if account and account.adapter != "mock" else None,
                 "item_id": v.item_id,
                 "platform": v.platform,
                 "status": v.status,
@@ -56,7 +65,7 @@ def variants_json(db: Session, variants: list[ContentVariant]) -> list[dict]:
                 "preview": rendered_text(v.platform, v.content),
                 "media": v.media,
                 "qa": v.qa,
-                "blocking": blocking(v.qa),
+                "blocking": blocking(v.qa) + review.media_problems(v),
                 "time_suggestions": v.time_suggestions,
                 "publish_at": s.publish_at if s else None,
                 "approval": {"by": approver, "at": a.created_at} if a else None,

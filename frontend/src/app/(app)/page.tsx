@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Empty, Notice, PageTitle, Panel, Status } from "@/components/ui";
+import { ExpiryNotice, useLinkedIn } from "@/components/linkedin";
 import { useApi } from "@/lib/api";
 import { dateTime, number } from "@/lib/format";
 import { usePlatforms, useSession } from "@/lib/session";
@@ -13,6 +14,7 @@ export default function Page() {
   const { data } = useApi<Dashboard>(`/brands/${brand.id}/dashboard`, { refreshInterval: 10000 });
   const { data: queue } = useApi<ItemSummary[]>(`/brands/${brand.id}/review`, { refreshInterval: 10000 });
   const { data: stats } = useApi<Analytics>(`/brands/${brand.id}/analytics`);
+  const { connection } = useLinkedIn(brand);
   const attention = (data?.counts.needs_attention ?? 0) + (data?.counts.failed ?? 0);
   return (
     <>
@@ -33,6 +35,7 @@ export default function Page() {
             </Link>
           </Notice>
         )}
+        <ExpiryNotice connection={connection} timezone={brand.timezone} />
         {attention > 0 && (
           <Notice tone="bad">
             {attention} {attention === 1 ? "post was" : "posts were"} not published cleanly.{" "}

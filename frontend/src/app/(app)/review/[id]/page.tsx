@@ -99,7 +99,10 @@ function Decision({ variant, brand, reload }: { variant: Variant; brand: Brand; 
                   Reject
                 </Button>
               </div>
-              <p className="text-sm text-muted">Approving does not publish. You choose the time next.</p>
+              <p className="text-sm text-muted">{variant.real_account
+                  ? `You are approving this for ${variant.real_account} on ${label}, a real account. `
+                  : ""}
+                Approving does not publish. You choose the time next.</p>
             </>
           ) : (
             <p className="text-muted">An approver needs to review this.</p>
@@ -108,7 +111,7 @@ function Decision({ variant, brand, reload }: { variant: Variant; brand: Brand; 
           <>
             {variant.status === "failed" && <Notice tone="bad">Not published: {p?.error}</Notice>}
             {approver ? (
-              <Scheduler key={variant.publish_at} variant={variant} timezone={brand.timezone} onChange={reload} />
+              <Scheduler key={variant.publish_at} variant={variant} label={label} timezone={brand.timezone} onChange={reload} />
             ) : (
               variant.publish_at && <p>Scheduled for {dateTime(variant.publish_at, brand.timezone)}</p>
             )}

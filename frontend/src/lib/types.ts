@@ -17,6 +17,7 @@ export interface PlatformSpec {
 export interface Config {
   demo_ai: boolean;
   google_login: boolean;
+  linkedin: boolean;
   dev_login: boolean;
   platforms: PlatformSpec[];
 }
@@ -95,8 +96,17 @@ export interface Media {
   filename: string;
   content_type: string;
 }
+export interface Connection {
+  platform: string;
+  real: boolean;
+  account: string;
+  connected_by: string | null;
+  connected_at: string | null;
+  expires_at: string | null;
+}
 export interface Variant {
   id: string;
+  real_account: string | null;
   item_id: string;
   platform: string;
   status: string;

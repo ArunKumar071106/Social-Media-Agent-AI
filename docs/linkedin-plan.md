@@ -1,7 +1,8 @@
 # Plan: publish to a real LinkedIn Page
 
 Goal: an approved LinkedIn post goes to CodeDock's Page at the chosen time, and its real results feed the
-Analytics Agent. Other platforms stay simulated. Status: **proposed, not built.**
+Analytics Agent. Other platforms stay simulated. Status: **built and tested against a fake LinkedIn
+server. Not yet tried with the real one.** Image and text posts work; video does not.
 
 Facts marked * come from search extracts of LinkedIn's documentation (December 2026), not from reading the full
 pages. Confirm them in the developer portal before building on them.

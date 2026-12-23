@@ -7,6 +7,7 @@ from datetime import timedelta
 from sqlalchemy import select
 
 from app.agents.analytics import update_learning
+from app.connections import refresh_expiring
 from app.db import transaction
 from app.graphs import runner
 from app.models import Campaign, CampaignStatus, ContentItem, Publication, VariantStatus, now
@@ -80,8 +81,14 @@ def refresh_all_metrics():
 
 @celery.task
 def refresh_all_insights():
+    service.forget_old_metrics()
     for brand_id in _published_brands():
         enqueue(refresh_metrics, brand_id, "insights")
+
+
+@celery.task
+def refresh_tokens():
+    refresh_expiring()
 
 
 @celery.task

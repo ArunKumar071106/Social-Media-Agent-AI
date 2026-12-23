@@ -127,11 +127,36 @@ def update_learning(brand_id: uuid.UUID, write_insights: bool = True) -> None:
         }
     if not write_insights:
         return
+    if not simulated:
+        # See app/graphs/context.py: real results are not sent to an AI provider.
+        save_insights(brand_id, plain_insights(context), simulated)
+        return
     with agent_run("analytics", brand_id) as llm:
         found = llm.generate(Prompt("insights", INSTRUCTIONS, context), InsightList, fast=True).insights
+    save_insights(brand_id, [(i.title, i.body) for i in found], simulated)
+
+
+def plain_insights(context: dict) -> list[tuple[str, str]]:
+    found = []
+    for name, rows in (("platform", context["by_platform"]), ("topic", context["by_topic"])):
+        if len(rows) > 1:
+            best, worst = rows[0], rows[-1]
+            found.append(
+                (
+                    f"Best {name} so far: {best['label']}",
+                    f"{best['engagement_rate']}% engagement over {best['posts']} post(s), compared with "
+                    f"{worst['engagement_rate']}% for {worst['label']}.",
+                )
+            )
+    if context["total_posts"] < 10:
+        found.append(("Too early to be sure", f"Only {context['total_posts']} post(s) have results so far."))
+    return found
+
+
+def save_insights(brand_id: uuid.UUID, found: list[tuple[str, str]], simulated: bool) -> None:
     with transaction() as db:
         db.execute(delete(Insight).where(Insight.brand_id == brand_id))
-        db.add_all(Insight(brand_id=brand_id, title=i.title, body=i.body, simulated=simulated) for i in found)
+        db.add_all(Insight(brand_id=brand_id, title=t, body=b, simulated=simulated) for t, b in found)
 
 
 def learned_weights(db: Session, brand_id: uuid.UUID, kind: str) -> dict[str, dict]:

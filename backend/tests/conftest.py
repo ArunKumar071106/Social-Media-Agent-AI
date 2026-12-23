@@ -20,6 +20,7 @@ from app.llm.fake import FakeLLM
 from app.main import app
 from app.migrate import migrate
 from app.models import Brand, Membership, Organization, User
+from app.storage import get_storage
 from app.workers import tasks
 
 
@@ -38,6 +39,7 @@ def clean(monkeypatch, tmp_path):
         conn.execute(text("truncate users, organizations cascade"))
     FakeLLM.overrides, FakeLLM.calls = {}, []
     monkeypatch.setattr(get_settings(), "local_media_dir", str(tmp_path))
+    get_storage.cache_clear()
     queue: list[tuple[str, tuple]] = []
     record = lambda task, *args: queue.append((task.name.rsplit(".", 1)[1], args))  # noqa: E731
     for module in ("app.workers.tasks", "app.api.content", "app.api.campaigns", "app.api.analytics"):

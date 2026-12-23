@@ -10,9 +10,11 @@ import { Button, INPUT, Labeled, Notice, useAction } from "./ui";
 export function Scheduler({
   variant,
   timezone,
+  label,
   onChange,
 }: {
   variant: Variant;
+  label: string;
   timezone: string;
   onChange: () => Promise<unknown>;
 }) {
@@ -56,6 +58,11 @@ export function Scheduler({
           </ul>
         </fieldset>
       )}
+      {variant.real_account && (
+        <Notice tone="wait">
+          This is a real post. It will be public on {variant.real_account} on {label}.
+        </Notice>
+      )}
       <Labeled label="Publish at" help={`Time in ${timezone.replaceAll("_", " ")}`}>
         <input className={INPUT} type="datetime-local" value={time} onChange={(e) => setTime(e.target.value)} />
       </Labeled>
@@ -66,7 +73,7 @@ export function Scheduler({
         </Button>
         {confirming ? (
           <Button tone="good" disabled={busy} onClick={() => save({ publish_now: true })}>
-            Yes, publish now
+            {variant.real_account ? `Yes, publish to ${variant.real_account}` : "Yes, publish now"}
           </Button>
         ) : (
           <Button disabled={busy} onClick={() => setConfirming(true)}>

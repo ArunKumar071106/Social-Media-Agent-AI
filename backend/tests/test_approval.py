@@ -18,7 +18,9 @@ from app.publishing import service
 def sent(monkeypatch):
     posts = []
     original = MockAdapter.publish
-    monkeypatch.setattr(MockAdapter, "publish", lambda self, post: posts.append(post) or original(self, post))
+    monkeypatch.setattr(
+        MockAdapter, "publish", lambda self, post, account: posts.append(post) or original(self, post, account)
+    )
     return posts
 
 
@@ -137,7 +139,7 @@ def test_published_once_with_two_workers(world, sent):
 def test_clear_failure_can_be_retried_by_a_person(world, monkeypatch, sent):
     v = world.approve(world.item()["variants"][0]).json()
 
-    def refuse(self, post):
+    def refuse(self, post, account):
         raise PublishRejected("Account disconnected")
 
     with monkeypatch.context() as m:
@@ -152,7 +154,7 @@ def test_clear_failure_can_be_retried_by_a_person(world, monkeypatch, sent):
 def test_unclear_outcome_waits_for_a_person(world, monkeypatch):
     v = world.approve(world.item()["variants"][0]).json()
 
-    def lost(self, post):
+    def lost(self, post, account):
         raise TimeoutError("no answer")
 
     monkeypatch.setattr(MockAdapter, "publish", lost)

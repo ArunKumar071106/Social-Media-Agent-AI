@@ -1,11 +1,15 @@
-"""What the agents get to know about a brand: the 'model' in model-based agent."""
+"""What the agents get to know about a brand: the 'model' in model-based agent.
+
+Platform results are left out on purpose. Simulated ones are not evidence, and LinkedIn's data terms may not
+allow sending real ones to an AI provider. Results still shape plans through the learned weights, in Python.
+"""
 
 import uuid
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Brand, ContentItem, Insight, ResearchFinding
+from app.models import Brand, ContentItem, ResearchFinding
 
 
 def brand_context(db: Session, brand: Brand, exclude_campaign: uuid.UUID | None = None) -> dict:
@@ -13,7 +17,6 @@ def brand_context(db: Session, brand: Brand, exclude_campaign: uuid.UUID | None 
     recent = select(ContentItem.title).where(ContentItem.brand_id == brand.id)
     if exclude_campaign:
         recent = recent.where(ContentItem.campaign_id != exclude_campaign)
-    insights = select(Insight).where(Insight.brand_id == brand.id).order_by(Insight.created_at.desc()).limit(5)
     return {
         "name": brand.name,
         "timezone": brand.timezone,
@@ -26,8 +29,6 @@ def brand_context(db: Session, brand: Brand, exclude_campaign: uuid.UUID | None 
         "competitors": p.competitors,
         "banned_words": p.banned_words,
         "recent_content": list(db.scalars(recent.order_by(ContentItem.created_at.desc()).limit(30))),
-        # Simulated results are kept away from the writing agents; they are not real evidence.
-        "performance_insights": [f"{i.title}. {i.body}" for i in db.scalars(insights) if not i.simulated],
     }
 
 

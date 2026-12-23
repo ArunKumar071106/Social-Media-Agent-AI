@@ -5,6 +5,8 @@ from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEV_SECRET = "dev-only-secret-change-me"
+LINKEDIN_API = "https://api.linkedin.com"
+LINKEDIN_AUTH = "https://www.linkedin.com/oauth/v2"
 
 
 class Settings(BaseSettings):
@@ -26,6 +28,14 @@ class Settings(BaseSettings):
 
     google_client_id: str = ""
     google_client_secret: str = ""
+    # Real LinkedIn posting. Needs Google sign-in and an encryption key.
+    linkedin_client_id: str = ""
+    linkedin_client_secret: str = ""
+    linkedin_version: str = "202610"
+    linkedin_api_url: str = LINKEDIN_API
+    linkedin_auth_url: str = LINKEDIN_AUTH
+    token_encryption_key: str = ""
+
     owner_email: str = "owner@codedock.example"
 
     storage: Literal["local", "s3"] = "local"
@@ -46,6 +56,16 @@ class Settings(BaseSettings):
                 raise ValueError("Set GEMINI_API_KEY, or LLM_MODE=fake to run the demo AI on purpose")
         if self.llm_mode == "gemini" and not self.gemini_api_key:
             raise ValueError("LLM_MODE=gemini needs GEMINI_API_KEY")
+        if self.linkedin_enabled:
+            if not self.token_encryption_key:
+                raise ValueError("LinkedIn needs TOKEN_ENCRYPTION_KEY. Create one with: python -m app.crypto")
+            real = (self.linkedin_api_url, self.linkedin_auth_url) == (LINKEDIN_API, LINKEDIN_AUTH)
+            if self.env == "test" and real:
+                raise ValueError("Tests must never use the real LinkedIn")
+            if self.env != "test" and not real:
+                raise ValueError("LinkedIn addresses can only be changed when ENV=test")
+            if self.env != "test" and not self.google_login_enabled:
+                raise ValueError("LinkedIn needs Google sign-in, because development sign-in has no password")
         return self
 
     @property
@@ -53,12 +73,17 @@ class Settings(BaseSettings):
         return self.llm_mode == "gemini" or (self.llm_mode == "auto" and bool(self.gemini_api_key))
 
     @property
+    def linkedin_enabled(self) -> bool:
+        return bool(self.linkedin_client_id and self.linkedin_client_secret)
+
+    @property
     def google_login_enabled(self) -> bool:
         return bool(self.google_client_id and self.google_client_secret)
 
     @property
     def dev_login_enabled(self) -> bool:
-        return self.env in ("development", "test")
+        # Nobody may approve posts for a real account through a sign-in without a password.
+        return self.env == "test" or (self.env == "development" and not self.linkedin_enabled)
 
     @property
     def psycopg_url(self) -> str:
