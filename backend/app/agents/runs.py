@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 
 from app.db import transaction
-from app.llm.base import Grounded, Prompt, T, Usage, get_llm
+from app.llm.base import Prompt, T, Usage, get_llm
 from app.models import AgentRun, now
 
 
@@ -19,8 +19,8 @@ class MeteredLLM:
         self.usage.add(usage)
         return value
 
-    def research(self, prompt: Prompt) -> Grounded:
-        value, usage = self.llm.research(prompt)
+    def read_page(self, prompt: Prompt, url: str) -> str:
+        value, usage = self.llm.read_page(prompt, url)
         self.usage.add(usage)
         return value
 

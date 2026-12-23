@@ -22,16 +22,23 @@ Then:
 
 1. Open **Brand** and replace the placeholder CodeDock profile. The agents base everything on it.
 2. Copy `.env.example` to `.env`, add `GEMINI_API_KEY`, and restart to get real research and writing.
+3. When you start a campaign, add **links and notes**. The Research Agent reads only those, so posts can cite them.
+   Without any, posts are based on the brand profile alone.
 
 Before the first real run, check your key. This lists the models it can use, and tests structured output and
-search grounding:
+reading a link:
 
 ```bash
 docker compose run --rm api python -m app.llm.gemini
 ```
 
-If a model is not available, change `GEMINI_MODEL` or `GEMINI_FAST_MODEL` in `.env`. Search grounding may need
-a Google project with billing enabled.
+If a model is not available, change `GEMINI_MODEL` or `GEMINI_FAST_MODEL` in `.env`.
+
+On Gemini's free plan, Google may use what you send to improve its products, and people may read it. Turn on billing for
+the Google Cloud project before you add client material.
+
+The app does not use Google Search. [Google's terms](https://aistudio.google.com/docs/terms) do not allow its results to be
+rewritten, analysed, shared with a team or kept, so do not add that tool back.
 
 ## How a post moves
 

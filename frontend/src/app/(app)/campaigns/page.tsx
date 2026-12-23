@@ -14,6 +14,8 @@ function NewCampaign() {
   const [goal, setGoal] = useState("");
   const [platforms, setPlatforms] = useState(config.platforms.map((p) => p.key));
   const [count, setCount] = useState(3);
+  const [links, setLinks] = useState("");
+  const [notes, setNotes] = useState("");
   const { busy, error, run } = useAction();
   return (
     <Panel title="New campaign">
@@ -22,7 +24,7 @@ function NewCampaign() {
         onSubmit={(e) => {
           e.preventDefault();
           run(async () => {
-            const body = { goal, platforms, post_count: count };
+            const body = { goal, platforms, post_count: count, links: links.split(/\s+/).filter(Boolean), notes };
             const c = await api<Campaign>("POST", `/brands/${brand.id}/campaigns`, body);
             router.push(`/campaigns/${c.id}`);
           });
@@ -40,6 +42,35 @@ function NewCampaign() {
             onChange={(e) => setGoal(e.target.value)}
           />
         </Labeled>
+        <Labeled
+          label="Links to learn from"
+          help="Articles, reports or pages the posts should be based on. One per line, up to 10. Pages that need a sign-in or payment, and YouTube videos, cannot be read."
+        >
+          <textarea
+            className={INPUT}
+            rows={3}
+            placeholder="https://"
+            value={links}
+            onChange={(e) => setLinks(e.target.value)}
+          />
+        </Labeled>
+        <Labeled
+          label="Notes"
+          help="Facts, numbers or customer questions. Leave out anything confidential; links and notes are sent to the AI."
+        >
+          <textarea
+            className={INPUT}
+            rows={4}
+            maxLength={20000}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+          />
+        </Labeled>
+        {!links.trim() && !notes.trim() && (
+          <p className="text-sm text-muted">
+            Without links or notes, posts are based only on the brand profile and cannot cite sources.
+          </p>
+        )}
         <fieldset>
           <legend className="mb-1 text-sm font-semibold">Platforms</legend>
           <div className="flex flex-wrap gap-2">

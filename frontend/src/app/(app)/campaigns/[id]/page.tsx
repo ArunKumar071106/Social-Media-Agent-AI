@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Research } from "@/components/research";
+import { Research, Sources } from "@/components/research";
 import { Button, Empty, Notice, PageTitle, Panel, Status, useAction } from "@/components/ui";
 import { api, useApi } from "@/lib/api";
 import { number } from "@/lib/format";
@@ -131,7 +131,12 @@ export default function Page() {
             )}
             <Panel title="Research">
               {data.summary && <p className="mb-4">{data.summary}</p>}
-              <Research findings={data.research} />
+              {data.status === "queued" || data.status === "planning" ? (
+                <Empty>The Research Agent is working.</Empty>
+              ) : (
+                <Research findings={data.research} />
+              )}
+              <Sources links={data.links} notes={data.notes} />
             </Panel>
             {tokens > 0 && <p className="text-sm text-muted">{number(tokens)} Gemini tokens used</p>}
           </div>

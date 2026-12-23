@@ -73,7 +73,8 @@ You allow us to store, process and send your content to our service providers an
 the App for you. This permission ends when the content is deleted, except for posts already published and copies in
 backups until those expire.
 
-You confirm that you have the rights needed for everything you add and publish.
+You confirm that you have the rights needed for everything you add and publish. If you add links or notes, check that you
+may use that material. Posts must not copy other people's work without permission.
 
 ## 7. Connected platforms
 

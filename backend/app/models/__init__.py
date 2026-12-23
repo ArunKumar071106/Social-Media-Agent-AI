@@ -168,6 +168,9 @@ class Campaign(Base):
     brand_id: Mapped[uuid.UUID] = fk("brands.id")
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     goal: Mapped[str] = mapped_column(Text)
+    # What the team gave the Research Agent: [{"url", "read"}], where read is null until the agent has tried.
+    links: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
+    notes: Mapped[str] = mapped_column(Text, default="", server_default="")
     platforms: Mapped[list] = mapped_column(JSONB)
     post_count: Mapped[int]
     status: Mapped[str] = mapped_column(String(20), default=CampaignStatus.QUEUED)

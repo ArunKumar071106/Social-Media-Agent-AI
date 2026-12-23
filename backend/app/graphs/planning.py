@@ -25,6 +25,8 @@ def _load(state: PlanningState) -> dict:
             "id": c.id,
             "brand_id": c.brand_id,
             "goal": c.goal,
+            "links": [link["url"] for link in c.links],
+            "notes": c.notes,
             "platforms": c.platforms,
             "count": c.post_count,
             "summary": c.summary,
@@ -37,12 +39,13 @@ def _load(state: PlanningState) -> dict:
 def research_node(state: PlanningState) -> dict:
     c = _load(state)
     with agent_run("research", c["brand_id"], c["id"]) as llm:
-        result = research.run(llm, c["brand"], c["goal"], c["platforms"])
+        result = research.run(llm, c["brand"], c["goal"], c["platforms"], c["links"], c["notes"])
     with transaction() as db:
         db.execute(delete(ResearchFinding).where(ResearchFinding.campaign_id == c["id"]))
         db.add_all(ResearchFinding(campaign_id=c["id"], **f) for f in result["findings"])
         campaign = db.get(Campaign, c["id"])
         campaign.summary, campaign.timing_hints = result["summary"], result["timing_hints"]
+        campaign.links = result["links"]
     return {}
 
 

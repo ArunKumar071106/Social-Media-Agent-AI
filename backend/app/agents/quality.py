@@ -63,7 +63,7 @@ def run(llm: MeteredLLM, brand: dict, variants: dict[str, dict], research: list[
     issues = {p: check_rules(p, v["content"], v["media"], brand["banned_words"]) for p, v in variants.items()}
     if not any(f["sources"] for f in research):
         for found in issues.values():
-            found.append(issue("No research sources were found, so check any facts yourself", "warning"))
+            found.append(issue("This campaign has no sources, so check any facts yourself", "warning"))
     posts = {p: v["content"] for p, v in variants.items()}
     review = llm.generate(
         Prompt("qa", INSTRUCTIONS, {"brand": brand, "posts": posts}, {"research": research}),

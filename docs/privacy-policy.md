@@ -25,7 +25,7 @@ This policy covers [APP NAME], our tool for planning, writing, approving and pub
 | Your role in each client team | A team owner | To decide what you can see and do |
 | Brand details, campaign goals, posts, review notes, and uploaded images or videos | You and your team | To create, review and publish content |
 | A record of actions, such as who approved, scheduled or published a post, and when | Your use of the App | To prove that a person approved each post, and to fix problems |
-| Research summaries with links to public web pages | Google Search, through Gemini | To support the content of posts |
+| Links and notes you add to a campaign, and research summaries made from them | You and your team, and the pages you link to | To support the content of posts |
 | Technical logs, such as IP addresses and errors | Our servers | Security and troubleshooting |
 
 If you invite someone to your team, you give us their email address. Please make sure they are happy for you to do so.
@@ -69,13 +69,14 @@ only to run your account in the App. We don't use them for advertising, sell the
 ## Artificial intelligence
 
 The App uses Google's Gemini API to research, write and check posts. We send it the brand details, campaign goals,
-draft posts and review notes your team enters. Please don't put confidential or personal information about other people
+links, notes, draft posts and review notes your team enters. Gemini opens the links you add. Please don't put confidential or personal information about other people
 in those fields.
 
 <!-- CHECK: only true if the Gemini project has billing turned on. On the free tier, Google may use the text to improve
 its products and human reviewers may read it. If you use the free tier, say that here instead. -->
 We use the paid version of the Gemini API. Under Google's terms for paid services, Google does not use this content to
-improve its products. When the App searches the web, Google may keep the request and result for 30 days.
+improve its products. Google keeps
+prompts and answers for a limited time to detect misuse.
 
 AI can make mistakes. A person must review and approve each post before it is published.
 

@@ -23,10 +23,16 @@ test("a post goes from idea to simulated publishing only after a person approves
   await page.getByRole("link", { name: "New campaign" }).click();
   const goal = `Help founders plan their first AI feature ${Date.now()}`;
   await page.getByLabel("What should this campaign achieve?").fill(goal);
+  await expect(page.getByText("cannot cite sources")).toBeVisible();
+  await page.getByLabel("Links to learn from").fill("https://example.com/report\nhttps://example.com/unreadable");
+  await page.getByLabel("Notes").fill("Customers often ask where to start.");
   await page.getByLabel("Number of posts").fill("2");
+  await shot(page, "0-new-campaign");
   await page.getByRole("button", { name: "Start campaign" }).click();
   await expect(page.getByRole("heading", { name: goal })).toBeVisible();
   await expect(page.getByText("Needs review")).toHaveCount(2);
+  await expect(page.getByText("Could not be read, so it was not used")).toHaveCount(1);
+  await expect(page.getByRole("link", { name: "example.com: report" }).first()).toBeVisible();
   await shot(page, "1-campaign");
 
   await page.getByRole("main").locator("a[href^='/review/']").first().click();

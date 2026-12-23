@@ -2,14 +2,15 @@ from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace as NS
 
 import pytest
+from google.genai.types import UrlRetrievalStatus
 from pydantic import BaseModel, ValidationError
 
-from app.agents import quality, scheduling, strategy
+from app.agents import quality, research, scheduling, strategy
 from app.agents.analytics import learn
 from app.agents.outputs import TopicIdea
 from app.config import Settings
 from app.llm.base import LLMError, Prompt
-from app.llm.gemini import GeminiLLM, _with_markers
+from app.llm.gemini import GeminiLLM
 from app.platforms.specs import x_length
 
 NOW = datetime(2026, 12, 21, 3, 0, tzinfo=UTC)  # Monday 08:30 in Kolkata
@@ -90,11 +91,61 @@ def test_gemini_repairs_once_and_then_gives_up():
         GeminiLLM(NS(models=StubModels("{}", "{}"))).generate(Prompt("t", "x"), Answer)
 
 
-def test_source_markers_use_byte_offsets():
-    text = "Café trends. More."
-    end = len("Café trends.".encode())
-    support = NS(segment=NS(end_index=end), grounding_chunk_indices=[1, 0])
-    assert _with_markers(text, [support]) == "Café trends.[0][1] More."
+def page(status, text="Notes"):
+    seen = NS(url_metadata=[NS(url_retrieval_status=status)]) if status else None
+    return NS(text=text, usage_metadata=None, candidates=[NS(url_context_metadata=seen)])
+
+
+def test_gemini_reads_only_the_given_page():
+    ok, bad = UrlRetrievalStatus.URL_RETRIEVAL_STATUS_SUCCESS, UrlRetrievalStatus.URL_RETRIEVAL_STATUS_ERROR
+    for answers, expected, calls in (
+        ([page(ok)], "Notes", 1),
+        ([page(bad, "a guess")], "", 1),
+        ([page(None, "a guess"), page(ok)], "Notes", 2),
+        ([page(None, "a guess"), page(None, "a guess")], "", 2),
+    ):
+        requests = []
+        models = NS(generate_content=lambda a=iter(answers), r=requests, **kw: r.append(kw) or next(a))
+        text, _ = GeminiLLM(NS(models=models)).read_page(Prompt("t", "x"), "https://example.com/a")
+        assert (text, len(requests)) == (expected, calls)
+        tool = requests[0]["config"].tools[0]
+        assert tool.url_context and not tool.google_search and "https://example.com/a" in requests[0]["contents"]
+
+
+class Reader:
+    """Knows some pages, and answers with fixed findings."""
+
+    def __init__(self, pages, *source_ids):
+        self.pages, self.source_ids, self.prompts = pages, source_ids, []
+
+    def read_page(self, prompt, url):
+        return self.pages.get(url, "")
+
+    def generate(self, prompt, schema, fast=False):
+        self.prompts.append(prompt)
+        findings = [{"kind": "topic", "title": str(i), "summary": "s", "source_ids": i} for i in self.source_ids]
+        return schema(summary="sum", findings=findings, timing_hints=[])
+
+
+def test_research_cites_only_what_the_team_added():
+    llm = Reader({"https://www.a.com/report": "facts"}, [0], [1], [7], [])
+    out = research.run(llm, {}, "goal", ["x"], ["https://www.a.com/report", "https://b.com/paid"], "our notes")
+    assert out["links"] == [
+        {"url": "https://www.a.com/report", "read": True},
+        {"url": "https://b.com/paid", "read": False},
+    ]
+    assert [f["sources"] for f in out["findings"]] == [  # findings without a real source are dropped
+        [{"title": "a.com: report", "url": "https://www.a.com/report"}],
+        [{"title": "Your team's notes", "url": ""}],
+    ]
+    assert "facts" in llm.prompts[0].user.split("<web_data>")[1]
+
+
+def test_research_without_sources():
+    llm = Reader({})
+    assert research.run(llm, {}, "goal", ["x"], [], "")["findings"] == [] and llm.prompts == []
+    with pytest.raises(LLMError, match="None of the links"):
+        research.run(llm, {}, "goal", ["x"], ["https://b.com/paid"], "")
 
 
 def test_production_refuses_unsafe_settings():

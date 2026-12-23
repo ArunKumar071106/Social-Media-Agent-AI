@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from typing import Any
 
-from app.llm.base import Grounded, Prompt, Source, T, Usage
+from app.llm.base import Prompt, T, Usage
 
 ANGLES = [
     ("A practical starter guide to {t}", "Show the first three steps a small team can take this week."),
@@ -25,14 +25,10 @@ class FakeLLM:
         fn = self.overrides.get(prompt.task) or self.overrides.get(task) or getattr(self, f"_{task}")
         return schema.model_validate(fn(prompt)), Usage("demo-ai", 0, 0)
 
-    def research(self, prompt: Prompt) -> tuple[Grounded, Usage]:
+    def read_page(self, prompt: Prompt, url: str) -> tuple[str, Usage]:
         FakeLLM.calls.append(prompt)
-        text = "Demo research. No web search was made. [0][1]"
-        sources = [
-            Source("Demo source: industry overview", "https://example.com/industry-overview"),
-            Source("Demo source: audience habits", "https://example.com/audience-habits"),
-        ]
-        return Grounded(text, sources), Usage("demo-ai", 0, 0)
+        text = "" if "unreadable" in url else "Demo notes. The page was not opened."
+        return text, Usage("demo-ai", 0, 0)
 
     def _research_extract(self, p: Prompt) -> dict:
         topics = p.context["brand"]["topics"] or ["your main topic"]
@@ -49,7 +45,7 @@ class FakeLLM:
                     "kind": "audience",
                     "title": "Audience prefers short, useful posts",
                     "summary": "Demo finding: checklists and step-by-step posts are easy to save and share.",
-                    "source_ids": [1],
+                    "source_ids": [len(p.untrusted["sources"]) - 1],
                 },
             ],
             "timing_hints": [],

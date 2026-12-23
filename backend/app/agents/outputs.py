@@ -12,7 +12,7 @@ class Finding(BaseModel):
     kind: Literal["trend", "competitor", "topic", "audience"]
     title: str
     summary: str
-    source_ids: list[int] = Field(description="Numbers of the [n] markers that support this finding")
+    source_ids: list[int] = Field(description="ids of the sources that support this finding")
 
 
 class TimingHint(BaseModel):

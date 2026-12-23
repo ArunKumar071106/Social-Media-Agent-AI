@@ -68,6 +68,8 @@ export interface Campaign {
   id: string;
   brand_id: string;
   goal: string;
+  links: { url: string; read: boolean | null }[];
+  notes: string;
   platforms: string[];
   post_count: number;
   status: string;

@@ -1,8 +1,10 @@
 """Request bodies accepted by the API."""
 
+import re
 import uuid
 from datetime import datetime
 from typing import Annotated, Literal
+from urllib.parse import urlsplit
 from zoneinfo import available_timezones
 
 from pydantic import BaseModel, EmailStr, Field, StringConstraints, field_validator
@@ -59,6 +61,23 @@ class CampaignCreate(BaseModel):
     goal: Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=2000)]
     platforms: list[str] = Field(min_length=1, max_length=len(PLATFORMS))
     post_count: int = Field(ge=1, le=10)
+    links: list[str] = Field(default=[], max_length=10)
+    notes: Annotated[str, StringConstraints(strip_whitespace=True, max_length=20_000)] = ""
+
+    @field_validator("links")
+    @classmethod
+    def public_pages(cls, value: list[str]) -> list[str]:
+        for url in value:
+            try:
+                parts = urlsplit(url)
+                host = parts.hostname or ""
+            except ValueError:
+                raise ValueError(f"This is not a web address: {url[:200]}") from None
+            if parts.scheme not in ("http", "https") or "." not in host or len(url) > 2000 or re.search(r"\s", url):
+                raise ValueError(f"This is not a public web address: {url[:200]}")
+            if parts.username or parts.password:
+                raise ValueError("Remove the user name and password from the link")
+        return list(dict.fromkeys(value))
 
     @field_validator("platforms")
     @classmethod

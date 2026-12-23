@@ -16,7 +16,20 @@ router = APIRouter(prefix="/api", tags=["campaigns"])
 
 
 def campaign_json(c: Campaign) -> dict:
-    keys = ("id", "brand_id", "goal", "platforms", "post_count", "status", "summary", "plan", "error", "created_at")
+    keys = (
+        "id",
+        "brand_id",
+        "goal",
+        "links",
+        "notes",
+        "platforms",
+        "post_count",
+        "status",
+        "summary",
+        "plan",
+        "error",
+        "created_at",
+    )
     return {k: getattr(c, k) for k in keys}
 
 
@@ -35,7 +48,8 @@ def create_campaign(
     db: Session = Depends(get_db),
 ):
     require_brand(db, user, brand_id, Role.EDITOR)
-    campaign = Campaign(brand_id=brand_id, created_by=user.id, **body.model_dump())
+    campaign = Campaign(brand_id=brand_id, created_by=user.id, **body.model_dump(exclude={"links"}))
+    campaign.links = [{"url": url, "read": None} for url in body.links]
     db.add(campaign)
     db.commit()
     enqueue(plan_campaign, campaign.id)

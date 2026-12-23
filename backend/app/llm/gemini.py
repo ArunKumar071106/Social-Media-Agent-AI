@@ -9,7 +9,7 @@ from google.genai import errors, types
 from pydantic import BaseModel, ValidationError
 
 from app.config import get_settings
-from app.llm.base import Grounded, LLMError, Prompt, Source, T, Usage
+from app.llm.base import LLMError, Prompt, T, Usage
 
 
 class GeminiLLM:
@@ -65,39 +65,24 @@ class GeminiLLM:
                 )
         raise LLMError(f"Gemini returned unusable output for {prompt.task}: {problem}")
 
-    def research(self, prompt: Prompt) -> tuple[Grounded, Usage]:
-        response, usage = self._call(
-            self.settings.gemini_model,
-            prompt.user,
-            system_instruction=prompt.system,
-            tools=[types.Tool(google_search=types.GoogleSearch())],
-        )
-        text = response.text or ""
-        if not text:
-            raise LLMError("Gemini research returned no text")
-        meta = response.candidates[0].grounding_metadata if response.candidates else None
-        chunks = (meta.grounding_chunks or []) if meta else []
-        # Keep positions aligned with the chunk indices that grounding_supports refers to.
-        sources = [
-            Source(title=(c.web.title or c.web.domain or "Source"), url=c.web.uri or "")
-            if c.web
-            else Source("Source", "")
-            for c in chunks
-        ]
-        return Grounded(_with_markers(text, (meta.grounding_supports or []) if meta else []), sources), usage
-
-
-def _with_markers(text: str, supports: list[Any]) -> str:
-    """Insert [n] source markers. Gemini reports positions as UTF-8 byte offsets."""
-    raw = text.encode()
-    spots = [
-        (s.segment.end_index, sorted(set(s.grounding_chunk_indices)))
-        for s in supports
-        if s.segment and s.segment.end_index and s.grounding_chunk_indices
-    ]
-    for end, indices in sorted(spots, reverse=True):
-        raw = raw[:end] + "".join(f"[{i}]" for i in indices).encode() + raw[end:]
-    return raw.decode(errors="ignore")
+    def read_page(self, prompt: Prompt, url: str) -> tuple[str, Usage]:
+        """Opens only the given page. Do not add the Google Search tool here, see app/agents/research.py."""
+        total = Usage()
+        for _ in range(2):  # the model sometimes answers without opening the page
+            response, usage = self._call(
+                self.settings.gemini_model,
+                f"{prompt.user}\n\nRead this page: {url}",
+                system_instruction=prompt.system,
+                tools=[types.Tool(url_context=types.UrlContext())],
+            )
+            total.add(usage)
+            meta = response.candidates[0].url_context_metadata if response.candidates else None
+            statuses = [m.url_retrieval_status for m in (meta.url_metadata or [])] if meta else []
+            if statuses:
+                # Without a confirmed read, the text would be the model's guess about the page.
+                read = types.UrlRetrievalStatus.URL_RETRIEVAL_STATUS_SUCCESS in statuses
+                return (response.text or "") if read else "", total
+        return "", total
 
 
 def check() -> None:
@@ -115,8 +100,8 @@ def check() -> None:
         answer: str
 
     print("Structured output:", llm.generate(Prompt("ping", "Answer with the word ok."), Ping)[0].answer)
-    found, _ = llm.research(Prompt("ping", "What is today's top technology story? One sentence."))
-    print("Search grounding:", len(found.sources), "sources")
+    text, _ = llm.read_page(Prompt("ping", "Say in one sentence what the page is about."), "https://example.com/")
+    print("Reading a link:", "ok" if text else "FAILED, campaigns with links will not work")
 
 
 if __name__ == "__main__":

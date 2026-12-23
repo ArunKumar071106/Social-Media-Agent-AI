@@ -96,7 +96,12 @@ class World:
     def campaign(self, posts=1, platforms=("linkedin", "x")) -> dict:
         r = self.owner.post(
             f"/api/brands/{self.brand_id}/campaigns",
-            json={"goal": "Grow awareness", "platforms": list(platforms), "post_count": posts},
+            json={
+                "goal": "Grow awareness",
+                "platforms": list(platforms),
+                "post_count": posts,
+                "links": ["https://example.com/report"],
+            },
         )
         assert r.status_code == 201, r.text
         self.work()
