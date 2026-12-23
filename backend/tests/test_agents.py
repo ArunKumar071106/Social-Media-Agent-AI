@@ -9,6 +9,7 @@ from app.agents import quality, research, scheduling, strategy
 from app.agents.analytics import learn
 from app.agents.outputs import TopicIdea
 from app.config import Settings
+from app.llm import gemini
 from app.llm.base import LLMError, Prompt
 from app.llm.gemini import GeminiLLM
 from app.platforms.specs import x_length
@@ -96,20 +97,42 @@ def page(status, text="Notes"):
     return NS(text=text, usage_metadata=None, candidates=[NS(url_context_metadata=seen)])
 
 
-def test_gemini_reads_only_the_given_page():
+def test_gemini_reads_only_the_given_page(caplog):
     ok, bad = UrlRetrievalStatus.URL_RETRIEVAL_STATUS_SUCCESS, UrlRetrievalStatus.URL_RETRIEVAL_STATUS_ERROR
-    for answers, expected, calls in (
-        ([page(ok)], "Notes", 1),
-        ([page(bad, "a guess")], "", 1),
-        ([page(None, "a guess"), page(ok)], "Notes", 2),
-        ([page(None, "a guess"), page(None, "a guess")], "", 2),
+    for answers, expected, calls, problem in (
+        ([page(ok)], "Notes", 1, ""),
+        ([page(bad, "a guess")], "", 1, "URL_RETRIEVAL_STATUS_ERROR"),
+        ([page(None, "a guess"), page(ok)], "Notes", 2, ""),
+        ([page(None, "a guess"), page(None, "a guess")], "", 2, "without opening"),
+        ([page(ok, None), page(ok)], "Notes", 2, ""),
+        ([page(ok, " "), page(ok, "")], "", 2, "wrote nothing"),
     ):
+        caplog.clear()
         requests = []
         models = NS(generate_content=lambda a=iter(answers), r=requests, **kw: r.append(kw) or next(a))
-        text, _ = GeminiLLM(NS(models=models)).read_page(Prompt("t", "x"), "https://example.com/a")
+        text, _ = GeminiLLM(NS(models=models)).read_page(Prompt("t", "x"), "https://example.com/a?token=private")
         assert (text, len(requests)) == (expected, calls)
-        tool = requests[0]["config"].tools[0]
-        assert tool.url_context and not tool.google_search and "https://example.com/a" in requests[0]["contents"]
+        assert problem in caplog.text and bool(problem) == bool(caplog.text)
+        assert "private" not in caplog.text and "a guess" not in caplog.text
+        assert len({r["contents"] for r in requests}) == calls  # the second try asks more firmly
+        for r in requests:
+            tool = r["config"].tools[0]
+            assert tool.url_context and not tool.google_search and "https://example.com/a" in r["contents"]
+
+
+@pytest.mark.parametrize("answer", ["About Python", ""])
+def test_check_says_why_a_link_failed(monkeypatch, capsys, answer):
+    reply = page(UrlRetrievalStatus.URL_RETRIEVAL_STATUS_SUCCESS, answer)
+
+    def generate_content(config, **kw):
+        return reply if config.tools else NS(text='{"answer": "ok"}', usage_metadata=None, candidates=[])
+
+    llm = GeminiLLM(NS(models=NS(generate_content=generate_content, list=lambda: [])))
+    monkeypatch.setattr(gemini, "GeminiLLM", lambda: llm)
+    gemini.check("https://example.com/mine")
+    out = capsys.readouterr().out
+    assert "https://example.com/mine" in out
+    assert ("Reading a link: ok" if answer else "FAILED. Gemini opened the page but wrote nothing") in out
 
 
 class Reader:

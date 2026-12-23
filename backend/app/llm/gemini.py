@@ -1,8 +1,10 @@
-"""Google Gemini. Check your key and model names with: python -m app.llm.gemini"""
+"""Google Gemini. Check your key, models and a link with: python -m app.llm.gemini [link]"""
 
+import logging
 import re
 import sys
 from typing import Any
+from urllib.parse import urlsplit
 
 from google import genai
 from google.genai import errors, types
@@ -10,6 +12,16 @@ from pydantic import BaseModel, ValidationError
 
 from app.config import get_settings
 from app.llm.base import LLMError, Prompt, T, Usage
+
+log = logging.getLogger(__name__)
+
+# Used by the check when no link is given. A real article, because the model may answer about a tiny page from memory.
+TEST_PAGE = "https://docs.python.org/3/tutorial/appetite.html"
+OPEN_PAGE = (
+    "Open this page with the URL context tool, then answer only from what it says. Do not answer from memory: {url}",
+    "Your last answer could not be used. You must call the URL context tool to open this page before you write "
+    "anything, and then write an answer based on it: {url}",
+)
 
 
 class GeminiLLM:
@@ -67,25 +79,38 @@ class GeminiLLM:
 
     def read_page(self, prompt: Prompt, url: str) -> tuple[str, Usage]:
         """Opens only the given page. Do not add the Google Search tool here, see app/agents/research.py."""
-        total = Usage()
-        for _ in range(2):  # the model sometimes answers without opening the page
+        text, problem, usage = self._read(prompt, url)
+        if problem:
+            # Only the site name, because the rest of a link can hold private tokens.
+            log.warning("Could not read a page on %s: %s", urlsplit(url).hostname, problem)
+        return text, usage
+
+    def _read(self, prompt: Prompt, url: str) -> tuple[str, str, Usage]:
+        """The text, or an empty text and the reason. The text counts only if Google confirms the page was read."""
+        total, problem = Usage(), ""
+        for ask in OPEN_PAGE:
             response, usage = self._call(
                 self.settings.gemini_model,
-                f"{prompt.user}\n\nRead this page: {url}",
+                f"{prompt.user}\n\n{ask.format(url=url)}",
                 system_instruction=prompt.system,
                 tools=[types.Tool(url_context=types.UrlContext())],
             )
             total.add(usage)
             meta = response.candidates[0].url_context_metadata if response.candidates else None
             statuses = [m.url_retrieval_status for m in (meta.url_metadata or [])] if meta else []
-            if statuses:
-                # Without a confirmed read, the text would be the model's guess about the page.
-                read = types.UrlRetrievalStatus.URL_RETRIEVAL_STATUS_SUCCESS in statuses
-                return (response.text or "") if read else "", total
-        return "", total
+            if not statuses:
+                problem = "Gemini answered without opening the page"
+            elif types.UrlRetrievalStatus.URL_RETRIEVAL_STATUS_SUCCESS not in statuses:
+                names = sorted({getattr(st, "value", None) or "no status" for st in statuses})
+                return "", f"Google could not open the page ({', '.join(names)})", total
+            elif text := (response.text or "").strip():
+                return text, "", total
+            else:
+                problem = "Gemini opened the page but wrote nothing about it"
+        return "", problem, total
 
 
-def check() -> None:
+def check(url: str = TEST_PAGE) -> None:
     llm = GeminiLLM()
     names = sorted(
         re.sub("^models/", "", m.name)
@@ -100,15 +125,18 @@ def check() -> None:
         answer: str
 
     print("Structured output:", llm.generate(Prompt("ping", "Answer with the word ok."), Ping)[0].answer)
-    text, _ = llm.read_page(Prompt("ping", "Say in one sentence what the page is about."), "https://example.com/")
-    print("Reading a link:", "ok" if text else "FAILED, campaigns with links will not work")
+    text, problem, _ = llm._read(Prompt("ping", "Say in one sentence what the page is about."), url)
+    if text:
+        print(f"Reading a link: ok\n  {url}\n  {text}")
+    else:
+        print(f"Reading a link: FAILED. {problem}.\n  {url}\n  Try the check again with a link of your own.")
 
 
 if __name__ == "__main__":
     if not get_settings().gemini_api_key:
         sys.exit("GEMINI_API_KEY is not set. Add it to .env and try again.")
     try:
-        check()
+        check(*sys.argv[1:2])
     except errors.APIError as exc:
         sys.exit(f"Gemini refused the request ({exc.code}): {exc.message}")
     except LLMError as exc:

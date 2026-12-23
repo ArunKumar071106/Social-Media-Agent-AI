@@ -32,6 +32,12 @@ reading a link:
 docker compose run --rm api python -m app.llm.gemini
 ```
 
+To test one of your own links, add it at the end. If the page cannot be read, the check says why:
+
+```bash
+docker compose run --rm api python -m app.llm.gemini "https://example.com/your-article"
+```
+
 If a model is not available, change `GEMINI_MODEL` or `GEMINI_FAST_MODEL` in `.env`.
 
 On Gemini's free plan, Google may use what you send to improve its products, and people may read it. Turn on billing for
