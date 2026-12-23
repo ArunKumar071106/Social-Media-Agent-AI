@@ -1,0 +1,81 @@
+# Local development stack. Passwords here are for your own machine only.
+x-backend: &backend
+  build: ./backend
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    DATABASE_URL: postgresql+psycopg://smm:smm@postgres:5432/smm
+    REDIS_URL: redis://redis:6379/0
+    STORAGE: s3
+    S3_ENDPOINT_URL: http://storage:9000
+    S3_ACCESS_KEY: smm-local
+    S3_SECRET_KEY: smm-local-secret
+    S3_BUCKET: smm-media
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+    redis:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: smm
+      POSTGRES_PASSWORD: smm
+      POSTGRES_DB: smm
+    volumes: ["postgres:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U smm"]
+      interval: 2s
+      retries: 30
+
+  redis:
+    image: redis:7
+    volumes: ["redis:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      retries: 30
+
+  # S3-compatible storage that keeps files on a local volume.
+  storage:
+    image: versity/versitygw:v1.12.0
+    command: --port :9000 posix /data
+    environment:
+      ROOT_ACCESS_KEY: smm-local
+      ROOT_SECRET_KEY: smm-local-secret
+    volumes: ["media:/data"]
+
+  # Creates tables, the media bucket and the CodeDock brand, then exits.
+  migrate:
+    <<: *backend
+    command: sh -c "python -m app.migrate && python -m app.storage && python -m app.seed"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      storage:
+        condition: service_started
+
+  api:
+    <<: *backend
+
+  worker:
+    <<: *backend
+    command: celery -A app.workers.celery_app:celery worker -l info -c 4
+
+  # Run exactly one of these.
+  beat:
+    <<: *backend
+    command: celery -A app.workers.celery_app:celery beat -l info
+
+  web:
+    build: ./frontend
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: [api]
+
+volumes:
+  postgres:
+  redis:
+  media:
