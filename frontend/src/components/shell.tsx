@@ -15,6 +15,7 @@ const NAV = [
   ["/review", "Review"],
   ["/calendar", "Calendar"],
   ["/analytics", "Analytics"],
+  ["/website", "Website"],
   ["/brand", "Brand"],
 ];
 

@@ -119,5 +119,11 @@ test("a post goes from idea to simulated publishing only after a person approves
   await expect(page.getByText("Nothing new to learn from")).toBeVisible();
   await page.getByRole("button", { name: `Remove rule: ${rule}` }).click();
   await expect(page.getByText(rule)).toHaveCount(0);
+
+  // The audit must never open a private address.
+  await page.getByRole("link", { name: "Website", exact: true }).click();
+  await page.getByLabel("Website address").fill("http://127.0.0.1");
+  await page.getByRole("button", { name: "Audit website" }).click();
+  await expect(page.getByText("127.0.0.1 is not a public website.")).toBeVisible({ timeout: 20_000 });
   expect(problems).toEqual([]);
 });

@@ -69,8 +69,8 @@ only to run your account in the App. We don't use them for advertising, sell the
 ## Artificial intelligence
 
 The App uses Google's Gemini API to research, write and check posts. We send it the brand details, campaign goals,
-links, notes, draft posts, your edits to them, style rules and review notes your team enters. Gemini opens the links you add. If you ask the App to create
-an image or suggest alt text, we also send the visual brief or the image. Please don't put confidential or personal
+links, notes, draft posts, your edits to them, style rules and review notes your team enters. Gemini opens the links you
+add. If you ask the App to create an image or suggest alt text, we also send the visual brief or the image. Please don't put confidential or personal
 information about other people in those fields, or ask for alt text on images that show people who have not agreed.
 
 If you use **Find links**, the App turns the campaign goal into a few short search words and sends only those to Tavily, a
@@ -83,6 +83,12 @@ We use the paid version of the Gemini API. Under Google's terms for paid service
 improve its products. Google keeps prompts and answers for a limited time to detect misuse.
 
 AI can make mistakes. A person must review and approve each post before it is published.
+
+## Website audits
+
+If you use **Audit website**, the App opens up to 10 public pages of the address you enter and checks them itself. The
+website's owner can see the visit in their logs. We keep the page addresses, titles and results of the last 5 audits,
+and don't send them to an AI provider.
 
 ## Who receives information
 

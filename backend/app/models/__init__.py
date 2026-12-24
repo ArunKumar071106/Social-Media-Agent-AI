@@ -357,6 +357,19 @@ class StyleRule(Base):
     created_at: Mapped[datetime] = ts(default=now)
 
 
+class WebsiteAudit(Base):
+    """One check of a brand's public website. See app/website/audit.py."""
+
+    __tablename__ = "website_audits"
+    id: Mapped[uuid.UUID] = pk()
+    brand_id: Mapped[uuid.UUID] = fk("brands.id")
+    url: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(20), default="running")  # running, done or failed
+    report: Mapped[dict] = mapped_column(JSONB, default=dict)
+    error: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = ts(default=now)
+
+
 class MediaAsset(Base):
     __tablename__ = "media_assets"
     id: Mapped[uuid.UUID] = pk()

@@ -189,3 +189,20 @@ export interface Dashboard {
   upcoming: { id: string; item_id: string; platform: string; title: string; publish_at: string }[];
   campaigns: { id: string; goal: string; status: string }[];
 }
+export interface WebsiteCheck {
+  skill: string;
+  label: string;
+  fix: string;
+  points: number;
+  of: number;
+  passed: number;
+  missed: string[];
+}
+export interface WebsiteAudit {
+  url: string;
+  created_at: string;
+  scores: Record<string, { label: string; score: number }>;
+  checks: WebsiteCheck[];
+  pages: { url: string; title: string }[];
+  skipped: number;
+}

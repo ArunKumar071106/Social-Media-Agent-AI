@@ -121,6 +121,12 @@ When you edit a post and approve it, the app can compare your version with what 
 **Suggest rules from my edits**. The agents follow a rule only after you accept it. Posts written before this feature
 existed can't be compared.
 
+## Website audit
+
+The Website page opens up to 10 public pages of an address you enter and compares them with a fixed checklist
+(`backend/app/website/audit.py`). It uses no Gemini requests, follows robots.txt and never opens private addresses, so it
+can't check a site that runs on your own computer. It does not run JavaScript, measure speed or show rankings.
+
 ## Before you put this online
 
 To run it on a server that only you can reach, follow `docs/oracle-server.md` instead. For more people:

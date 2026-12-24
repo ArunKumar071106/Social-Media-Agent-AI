@@ -21,7 +21,7 @@ SMALL = set("a an and at by for from how in into is of on or the to what when wh
 VAGUE = {"it", "it's", "this", "that", "these", "those", "they", "they're"}
 
 
-def _words(text: str) -> list[str]:
+def words(text: str) -> list[str]:
     """Split on spaces, not on letters, because vowel signs in Indian scripts do not count as letters."""
 
     def bare(word: str) -> str:
@@ -40,15 +40,15 @@ def _same(a: str, b: str) -> bool:
     return a == b or (len(short) >= 4 and long.startswith(short) and len(long) - len(short) <= 3)
 
 
-def _mentions(text: str, keyword: str) -> bool:
+def mentions(text: str, keyword: str) -> bool:
     """All the words that matter, in any order."""
-    there = _words(text)
-    wanted = [w for w in _words(keyword) if w not in SMALL] or _words(keyword)
+    there = words(text)
+    wanted = [w for w in words(keyword) if w not in SMALL] or words(keyword)
     return bool(wanted) and all(any(_same(w, t) for t in there) for w in wanted)
 
 
 def _times(text: str, keyword: str) -> int:
-    there, wanted = _words(text), _words(keyword)
+    there, wanted = words(text), words(keyword)
     return sum(
         all(_same(a, b) for a, b in zip(there[i:], wanted, strict=False))
         for i in range(len(there) - len(wanted) + 1)
@@ -70,41 +70,41 @@ def score(
     lines = [line for line in text.splitlines() if line.strip()]
     listed = sum(bool(MARKER.match(line)) for line in lines)
     plain = "\n".join(MARKER.sub("", line) for line in lines)
-    sentences = [s for s in SENTENCE_END.split(plain) if _words(s)]
+    sentences = [s for s in SENTENCE_END.split(plain) if words(s)]
     first = sentences[0] if sentences else ""
-    paragraph = next((p for p in re.split(r"\n\s*\n", text) if _words(p)), "")
-    count = len(_words(text))
+    paragraph = next((p for p in re.split(r"\n\s*\n", text) if words(p)), "")
+    count = len(words(text))
     main, related = (keywords[0], keywords[1:]) if keywords else ("", [])
     times = _times(plain, main) if main else 0
 
     checks: dict[str, list[tuple[str, int, bool]]] = {"seo": [], "aeo": [], "geo": []}
     if main and title is not None:
-        checks["seo"].append((f'Main keyword "{main}" in the title', 25, _mentions(title, main)))
+        checks["seo"].append((f'Main keyword "{main}" in the title', 25, mentions(title, main)))
     if main:
-        natural = _mentions(plain, main) and times <= max(2, count // WORDS_PER_KEYWORD)
+        natural = mentions(plain, main) and times <= max(2, count // WORDS_PER_KEYWORD)
         checks["seo"] += [
-            (f'Main keyword "{main}" in the first sentence', 30, _mentions(first, main)),
+            (f'Main keyword "{main}" in the first sentence', 30, mentions(first, main)),
             ("Main keyword used, but not too often", 15, natural),
         ]
     if related:
-        checks["seo"].append(("At least one related keyword", 20, any(_mentions(plain, k) for k in related)))
+        checks["seo"].append(("At least one related keyword", 20, any(mentions(plain, k) for k in related)))
     if hashtags is not None:
         label = f"1 to {most_hashtags} hashtags" if most_hashtags else "At least one tag"
         checks["seo"].append((label, 10, 1 <= len(hashtags) <= (most_hashtags or len(hashtags))))
 
     opening = " ".join([title or "", *sentences[:2]])
     checks["aeo"] = [
-        (f"First sentence has {SHORT_SENTENCE} words or fewer", 25, 0 < len(_words(first)) <= SHORT_SENTENCE),
+        (f"First sentence has {SHORT_SENTENCE} words or fewer", 25, 0 < len(words(first)) <= SHORT_SENTENCE),
         ("Title or opening asks a question", 20, bool(re.search(r"[?？]", opening))),
-        (f"First paragraph has {SHORT_ANSWER} words or fewer", 25, 0 < len(_words(paragraph)) <= SHORT_ANSWER),
+        (f"First paragraph has {SHORT_ANSWER} words or fewer", 25, 0 < len(words(paragraph)) <= SHORT_ANSWER),
     ]
     if not short_form:
         checks["aeo"].append(("Steps or a list that is easy to lift out", 30, listed >= 2))
 
-    vague = any(_words(s)[0] in VAGUE for s in sentences)
-    average = sum(len(_words(s)) for s in sentences) / len(sentences) if sentences else 0
+    vague = any(words(s)[0] in VAGUE for s in sentences)
+    average = sum(len(words(s)) for s in sentences) / len(sentences) if sentences else 0
     checks["geo"] = [
-        (f"Names {brand}", 25, _mentions(text, brand)),
+        (f"Names {brand}", 25, mentions(text, brand)),
         ('No sentence starts with a vague word, such as "it" or "this"', 25, bool(sentences) and not vague),
         (f"Sentences average {AVERAGE_SENTENCE} words or fewer", 25, 0 < average <= AVERAGE_SENTENCE),
         ("The campaign has sources for its facts", 25, has_sources),

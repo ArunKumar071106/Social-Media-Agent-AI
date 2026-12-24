@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 from urllib.parse import urlsplit
 from zoneinfo import available_timezones
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_validator
 
 from app.models import Role
 from app.platforms.specs import PLATFORMS
@@ -68,6 +68,15 @@ class BrandUpdate(BrandCreate):
     topics: Tags = []
     competitors: Tags = []
     banned_words: Tags = []
+
+
+def website(value: str) -> str:
+    value = value.strip()
+    return public_page(value if "://" in value else f"https://{value}")
+
+
+class AuditCreate(BaseModel):
+    url: Annotated[str, AfterValidator(website)]
 
 
 class StyleRuleCreate(BaseModel):

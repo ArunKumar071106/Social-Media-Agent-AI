@@ -42,7 +42,13 @@ def clean(monkeypatch, tmp_path):
     get_storage.cache_clear()
     queue: list[tuple[str, tuple]] = []
     record = lambda task, *args: queue.append((task.name.rsplit(".", 1)[1], args))  # noqa: E731
-    for module in ("app.workers.tasks", "app.api.content", "app.api.campaigns", "app.api.analytics"):
+    for module in (
+        "app.workers.tasks",
+        "app.api.content",
+        "app.api.campaigns",
+        "app.api.analytics",
+        "app.api.website",
+    ):
         monkeypatch.setattr(f"{module}.enqueue", record)
     return queue
 

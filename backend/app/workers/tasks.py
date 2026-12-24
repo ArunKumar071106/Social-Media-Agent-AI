@@ -4,15 +4,18 @@ import logging
 import uuid
 from datetime import timedelta
 
-from sqlalchemy import select
+from celery.exceptions import SoftTimeLimitExceeded
+from sqlalchemy import select, update
 
 from app.agents.analytics import update_learning
 from app.connections import refresh_expiring
 from app.db import transaction
 from app.deletion import clean_up
 from app.graphs import runner
-from app.models import Campaign, CampaignStatus, ContentItem, Publication, VariantStatus, now
+from app.models import Brand, Campaign, CampaignStatus, ContentItem, Publication, VariantStatus, WebsiteAudit, now
 from app.publishing import service
+from app.website import audit as website
+from app.website.fetch import FetchError
 from app.workers.celery_app import celery
 
 log = logging.getLogger(__name__)
@@ -96,12 +99,42 @@ def remove_expired():
     clean_up()
 
 
+@celery.task(soft_time_limit=170, time_limit=180)
+def audit_website(audit_id: str):
+    key = uuid.UUID(audit_id)
+    with transaction() as db:
+        row = db.get(WebsiteAudit, key)
+        if row is None or row.status != "running":
+            return
+        brand = db.get(Brand, row.brand_id)
+        url, name, topics = row.url, brand.name, brand.profile.topics
+    values = {"status": "failed"}
+    try:
+        values = {"status": "done", "report": website.run(url, name, topics)}
+    except FetchError as exc:
+        values["error"] = str(exc)
+    except SoftTimeLimitExceeded:
+        values["error"] = "The website was too slow to check. Try again later."
+    except Exception:
+        log.exception("Website audit %s failed", audit_id)
+        values["error"] = "Something went wrong while checking the website. Try again."
+    with transaction() as db:
+        db.execute(
+            update(WebsiteAudit).where(WebsiteAudit.id == key, WebsiteAudit.status == "running").values(values)
+        )
+
+
 @celery.task
 def recover():
     """Restart work that stalled because a worker or the queue went away."""
     service.flag_stuck()
     cutoff = now() - STALLED_AFTER
     with transaction() as db:
+        db.execute(
+            update(WebsiteAudit)
+            .where(WebsiteAudit.status == "running", WebsiteAudit.created_at < cutoff)
+            .values(status="failed", error="The audit stopped before it finished. Try again.")
+        )
         items = db.scalars(
             select(ContentItem.id).where(ContentItem.status.in_(runner.ACTIVE), ContentItem.updated_at < cutoff)
         ).all()
