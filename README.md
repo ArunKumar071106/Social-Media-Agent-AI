@@ -177,7 +177,8 @@ Good to know:
 3. Connect accounts through `change_account` in `backend/app/connections.py`, which withdraws old approvals and
    takes encrypted tokens.
 
-Once real results exist for a brand, simulated numbers are ignored.
+The agents learn only from real results. Simulated numbers are shown until a brand has real ones, but they never change
+topic scores or suggested times.
 
 ## Develop
 

@@ -24,7 +24,7 @@ def suggest(
     taken: list[datetime],
     count: int = 3,
 ) -> list[dict]:
-    """`learned` maps slot keys to {"weight", "samples", "simulated"}; `taken` is this platform's calendar."""
+    """`learned` maps slot keys to {"weight", "samples"}; `taken` is this platform's calendar."""
     tz = ZoneInfo(timezone)
     slots = {
         (day, hour): (1.0, "A common starting point for this platform, not yet based on your audience.")
@@ -51,11 +51,10 @@ def suggest(
             score = base
             if data := learned.get(slot_key(platform, local)):
                 score *= data["weight"]
-                kind = "simulated " if data["simulated"] else ""
                 direction = "above" if data["weight"] >= 1 else "below"
                 reason = (
                     f"Your {DAYS[day]} posts around this time perform {direction} your average "
-                    f"({data['samples']} {kind}post{'s' if data['samples'] != 1 else ''})."
+                    f"({data['samples']} post{'s' if data['samples'] != 1 else ''})."
                 )
             candidates.append({"publish_at": local, "reason": reason, "score": round(score, 2)})
     best = sorted(candidates, key=lambda c: (-c["score"], c["publish_at"]))[:count]

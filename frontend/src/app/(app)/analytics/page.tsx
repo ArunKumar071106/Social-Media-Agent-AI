@@ -64,7 +64,7 @@ export default function Page() {
         {data.simulated && (
           <Notice tone="wait">
             <strong>Simulated numbers.</strong> No real platform is connected, so these figures are invented to show how
-            the page works.
+            the page works. The agents do not learn from them.
           </Notice>
         )}
         {!data.totals.posts ? (
@@ -95,7 +95,7 @@ export default function Page() {
                 {data.by_topic.length ? <Bars rows={data.by_topic} /> : <Empty>No topics yet.</Empty>}
               </Panel>
             </div>
-            <Panel title="What the agents learned">
+            <Panel title={data.simulated ? "Example insights from simulated numbers" : "What the results show"}>
               {data.insights.length ? (
                 <ul className="space-y-3">
                   {data.insights.map((i) => (

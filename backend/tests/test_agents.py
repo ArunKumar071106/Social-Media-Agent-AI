@@ -58,9 +58,9 @@ def test_time_suggestions():
     assert taken > NOW + scheduling.LEAD_TIME
     again = scheduling.suggest("linkedin", "Asia/Kolkata", NOW, [], {}, [taken + timedelta(hours=1)])
     assert first[0]["publish_at"] not in [s["publish_at"] for s in again]
-    learned = {"linkedin|4|5": {"weight": 1.3, "samples": 6, "simulated": True}}
+    learned = {"linkedin|4|5": {"weight": 1.3, "samples": 6}}
     best = scheduling.suggest("linkedin", "Asia/Kolkata", NOW, [], learned, [])[0]
-    assert "6 simulated posts" in best["reason"]
+    assert "6 posts" in best["reason"]
     assert datetime.fromisoformat(best["publish_at"]).weekday() == 4
 
 

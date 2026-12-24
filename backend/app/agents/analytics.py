@@ -1,4 +1,7 @@
-"""Analytics Agent (learning): turns results into weights that shape the next plan and schedule."""
+"""Analytics Agent (learning): turns results into weights that shape the next plan and schedule.
+
+Simulated results are only shown. They are invented, so nothing is learned from them.
+"""
 
 import uuid
 from collections import defaultdict
@@ -113,7 +116,8 @@ def update_learning(brand_id: uuid.UUID, write_insights: bool = True) -> None:
             return
         simulated = posts[0]["simulated"]
         db.execute(delete(LearnedWeight).where(LearnedWeight.brand_id == brand_id))
-        db.add_all(LearnedWeight(brand_id=brand_id, simulated=simulated, **w) for w in learn(posts))
+        if not simulated:
+            db.add_all(LearnedWeight(brand_id=brand_id, simulated=False, **w) for w in learn(posts))
         slots = [
             {"time": f"{DAYS[int(k.split('|')[1])]} {int(k.split('|')[2]) * 3}:00 block", **s}
             for s in summarize(posts, "slot")
@@ -159,5 +163,9 @@ def save_insights(db: Session, brand_id: uuid.UUID, found: list[tuple[str, str]]
 
 
 def learned_weights(db: Session, brand_id: uuid.UUID, kind: str) -> dict[str, dict]:
-    rows = db.scalars(select(LearnedWeight).where(LearnedWeight.brand_id == brand_id, LearnedWeight.kind == kind))
-    return {w.key: {"weight": w.weight, "samples": w.samples, "simulated": w.simulated} for w in rows}
+    rows = select(LearnedWeight).where(
+        LearnedWeight.brand_id == brand_id,
+        LearnedWeight.kind == kind,
+        LearnedWeight.simulated.is_(False),  # earlier versions also saved simulated ones
+    )
+    return {w.key: {"weight": w.weight, "samples": w.samples} for w in db.scalars(rows)}

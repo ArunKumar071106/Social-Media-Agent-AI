@@ -122,6 +122,26 @@ def test_all_rejected_ends_the_run(world):
     assert world.reload(item["id"])["status"] == "rejected"
 
 
+def test_nothing_is_learned_from_simulated_results(world):
+    item = world.item(platforms=["linkedin"])
+    v = world.approve(item["variants"][0]).json()
+    world.owner.put(f"/api/variants/{v['id']}/schedule", json={"publish_now": True})
+    world.work()
+    assert world.owner.get(f"/api/brands/{world.brand_id}/analytics").json()["simulated"] is True
+    with SessionLocal() as db:
+        assert db.scalars(select(LearnedWeight)).all() == []
+        # Left behind by an earlier version.
+        for kind, key in (("pillar", item["pillar"]), ("time_slot", "linkedin|1|3")):
+            db.add(LearnedWeight(brand_id=world.brand_id, kind=kind, key=key, weight=1.5, samples=9, simulated=True))
+        db.commit()
+        assert analytics.learned_weights(db, world.brand_id, "pillar") == {}
+        assert analytics.learned_weights(db, world.brand_id, "time_slot") == {}
+    assert world.campaign()["items"][0]["utility"]["learned_factor"] == 1
+    analytics.update_learning(world.brand_id, write_insights=False)
+    with SessionLocal() as db:
+        assert db.scalars(select(LearnedWeight)).all() == []
+
+
 def test_real_results_replace_simulated_ones(world):
     items = [world.reload(i["id"]) for i in world.campaign(posts=2, platforms=["linkedin"])["items"]]
     for item in items:
@@ -138,3 +158,4 @@ def test_real_results_replace_simulated_ones(world):
     analytics.update_learning(world.brand_id)
     with SessionLocal() as db:
         assert not any(w.simulated for w in db.scalars(select(LearnedWeight)))
+        assert analytics.learned_weights(db, world.brand_id, "pillar")
