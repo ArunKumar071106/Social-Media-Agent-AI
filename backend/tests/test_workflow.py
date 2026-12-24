@@ -126,8 +126,13 @@ def test_nothing_is_learned_from_simulated_results(world):
     item = world.item(platforms=["linkedin"])
     v = world.approve(item["variants"][0]).json()
     world.owner.put(f"/api/variants/{v['id']}/schedule", json={"publish_now": True})
+    FakeLLM.calls.clear()
     world.work()
-    assert world.owner.get(f"/api/brands/{world.brand_id}/analytics").json()["simulated"] is True
+    world.owner.post(f"/api/brands/{world.brand_id}/analytics/refresh")
+    world.work()
+    data = world.owner.get(f"/api/brands/{world.brand_id}/analytics").json()
+    assert data["simulated"] is True and data["insights"]
+    assert FakeLLM.calls == []  # and no requests are spent on them
     with SessionLocal() as db:
         assert db.scalars(select(LearnedWeight)).all() == []
         # Left behind by an earlier version.

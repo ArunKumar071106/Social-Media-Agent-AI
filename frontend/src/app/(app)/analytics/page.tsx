@@ -106,7 +106,7 @@ export default function Page() {
                   ))}
                 </ul>
               ) : (
-                <Empty>Insights are being written.</Empty>
+                <Empty>Nothing stands out yet. Insights compare your platforms and topics.</Empty>
               )}
             </Panel>
             <Panel title="Posts">

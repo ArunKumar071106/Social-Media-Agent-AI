@@ -99,7 +99,7 @@ test("a post goes from idea to simulated publishing only after a person approves
   await page.getByRole("link", { name: "Analytics" }).click();
   await expect(page.getByText("Simulated numbers.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Engagement rate by platform" })).toBeVisible();
-  await expect(page.getByText("highest engagement rate so far")).toBeVisible();
+  await expect(page.getByText("Too early to be sure")).toBeVisible();
   await shot(page, "5-analytics");
 
   await page.getByRole("link", { name: "Dashboard" }).click();

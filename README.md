@@ -167,7 +167,7 @@ Good to know:
   change `CONSENT_VERSION` in both places it appears.
 - Owners can delete LinkedIn data, or a whole client, on the Brand page. Anyone can delete their own account there.
   Database backups, and older file versions if your storage keeps them, are yours to expire.
-- Results from LinkedIn are kept for one year and are not sent to Gemini. Insights about them use plain rules.
+- Results from LinkedIn are kept for one year and are not sent to Gemini. Insights use plain rules.
 
 ## Add another platform
 

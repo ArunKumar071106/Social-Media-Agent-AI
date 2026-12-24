@@ -107,15 +107,6 @@ class QAReview(BaseModel):
     issues: list[ClaimIssue]
 
 
-class InsightText(BaseModel):
-    title: str
-    body: str
-
-
-class InsightList(BaseModel):
-    insights: list[InsightText]
-
-
 @cache
 def variant_schema(platform: str) -> type[BaseModel]:
     fields = {}

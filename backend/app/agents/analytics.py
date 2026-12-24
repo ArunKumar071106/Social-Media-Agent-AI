@@ -1,6 +1,7 @@
 """Analytics Agent (learning): turns results into weights that shape the next plan and schedule.
 
 Simulated results are only shown. They are invented, so nothing is learned from them.
+No results are sent to an AI provider, see app/graphs/context.py. Insights are plain rules.
 """
 
 import uuid
@@ -11,22 +12,14 @@ from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
-from app.agents.outputs import InsightList
-from app.agents.runs import agent_run
-from app.agents.scheduling import DAYS, slot_key
+from app.agents.scheduling import slot_key
 from app.db import transaction
-from app.llm.base import Prompt
 from app.models import Brand, ContentItem, ContentVariant, Insight, LearnedWeight, Metric, Publication
 from app.platforms.specs import SPECS
 
 # With few posts, stay close to 1.0. It takes about this many posts to move half way.
 PRIOR_POSTS = 5
 LIMITS = (0.5, 1.5)
-
-INSTRUCTIONS = """
-You are the Analytics Agent. Write 2 to 4 short, practical insights from these numbers for the content
-team. Refer only to numbers you were given. Say clearly when a sample is too small to be sure.
-"""
 
 
 def engagement_rate(m: Metric) -> float:
@@ -118,31 +111,14 @@ def update_learning(brand_id: uuid.UUID, write_insights: bool = True) -> None:
         db.execute(delete(LearnedWeight).where(LearnedWeight.brand_id == brand_id))
         if not simulated:
             db.add_all(LearnedWeight(brand_id=brand_id, simulated=False, **w) for w in learn(posts))
-        slots = [
-            {"time": f"{DAYS[int(k.split('|')[1])]} {int(k.split('|')[2]) * 3}:00 block", **s}
-            for s in summarize(posts, "slot")
-            for k in [s["key"]]
-        ]
-        context = {
-            "by_platform": summarize(posts, "platform"),
-            "by_topic": summarize([p for p in posts if p["pillar"]], "pillar"),
-            "by_time": slots,
-            "total_posts": len(posts),
-        }
-        if write_insights and not simulated:
-            # See app/graphs/context.py: real results are not sent to an AI provider.
-            save_insights(db, brand_id, plain_insights(context), simulated)
-    if not write_insights or not simulated:
-        return
-    with agent_run("analytics", brand_id) as llm:
-        found = llm.generate(Prompt("insights", INSTRUCTIONS, context), InsightList, fast=True).insights
-    with transaction() as db:
-        save_insights(db, brand_id, [(i.title, i.body) for i in found], simulated)
+        if write_insights:
+            save_insights(db, brand_id, plain_insights(posts), simulated)
 
 
-def plain_insights(context: dict) -> list[tuple[str, str]]:
+def plain_insights(posts: list[dict]) -> list[tuple[str, str]]:
     found = []
-    for name, rows in (("platform", context["by_platform"]), ("topic", context["by_topic"])):
+    by_topic = summarize([p for p in posts if p["pillar"]], "pillar")
+    for name, rows in (("platform", summarize(posts, "platform")), ("topic", by_topic)):
         if len(rows) > 1:
             best, worst = rows[0], rows[-1]
             found.append(
@@ -152,8 +128,8 @@ def plain_insights(context: dict) -> list[tuple[str, str]]:
                     f"{worst['engagement_rate']}% for {worst['label']}.",
                 )
             )
-    if context["total_posts"] < 10:
-        found.append(("Too early to be sure", f"Only {context['total_posts']} post(s) have results so far."))
+    if len(posts) < 10:
+        found.append(("Too early to be sure", f"Only {len(posts)} post(s) have results so far."))
     return found
 
 

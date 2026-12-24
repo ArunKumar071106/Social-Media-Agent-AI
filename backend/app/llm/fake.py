@@ -156,18 +156,6 @@ class FakeLLM:
     def _qa(self, p: Prompt) -> dict:
         return {"issues": []}
 
-    def _insights(self, p: Prompt) -> dict:
-        best = p.context["by_platform"][0]
-        return {
-            "insights": [
-                {
-                    "title": f"{best['label']} has the highest engagement rate so far",
-                    "body": f"{best['engagement_rate']}% across {best['posts']} post(s). "
-                    "This is a small sample, so treat it as a first signal.",
-                }
-            ]
-        }
-
 
 def _sample_png(width: int, height: int) -> bytes:
     def chunk(kind: bytes, data: bytes) -> bytes:
