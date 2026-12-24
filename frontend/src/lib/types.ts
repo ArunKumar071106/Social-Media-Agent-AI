@@ -132,6 +132,11 @@ export interface Variant {
   publish_at: string | null;
   approval: { by: string; at: string } | null;
   publication: { status: string; published_at: string | null; url: string; simulated: boolean; error: string } | null;
+  /** Only when one post is opened. */
+  visibility?: Record<
+    string,
+    { label: string; score: number | null; checks: { label: string; points: number; passed: boolean }[] }
+  >;
   title?: string;
 }
 export interface Suggestion {
@@ -141,7 +146,8 @@ export interface Suggestion {
 export interface Item extends Omit<ItemSummary, "variants"> {
   campaign_goal: string;
   optimization: {
-    scores?: Record<string, { label: string; score: number }>;
+    /** Of the main draft, before and after the changes. */
+    draft_scores?: Record<string, [number | null, number | null]>;
     applied?: { skill: string; change: string; reason: string }[];
   };
   review_notes: string;

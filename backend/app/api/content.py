@@ -10,6 +10,7 @@ from app.agents import improve
 from app.agents.quality import blocking, check_rules
 from app.agents.runs import agent_run
 from app.agents.suggestions import suggestions_for
+from app.agents.visibility import score_post
 from app.db import get_db
 from app.graphs.context import brand_context, research_context
 from app.llm.base import LLMError, explain
@@ -135,14 +136,19 @@ def get_item(item_id: uuid.UUID, user: User = Depends(current_user), db: Session
         .limit(50)
     ).all()
     platform = {v.id: v.platform for v in item.variants}
+    research = research_context(db, item.campaign_id)
+    has_sources = any(f["sources"] for f in research)
+    variants = variants_json(db, item.variants)
+    for v in variants:
+        v["visibility"] = score_post(v["platform"], v["content"], item.keywords, item.brand.name, has_sources)
     return {
         **item_summary(item),
         "campaign_goal": item.campaign.goal,
         "master": item.master,
         "optimization": item.optimization,
         "review_notes": item.review_notes,
-        "research": research_context(db, item.campaign_id),
-        "variants": variants_json(db, item.variants),
+        "research": research,
+        "variants": variants,
         "history": [
             {
                 "action": a.action,

@@ -25,7 +25,8 @@ def test_campaign_to_analytics(world):
     }  # fmt: skip
     item = world.reload(campaign["items"][0]["id"])
     assert item["status"] == "in_review"
-    assert set(item["optimization"]["scores"]) == {"seo", "aeo", "geo"}
+    drafts = item["optimization"]["draft_scores"]
+    assert set(drafts) == {"seo", "aeo", "geo"} and all(len(d) == 2 for d in drafts.values())
     assert item["research"][0]["sources"][0]["url"].startswith("https://")
 
     approve_all(world, item)

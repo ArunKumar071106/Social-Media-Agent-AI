@@ -109,6 +109,12 @@ Create an OAuth client in Google Cloud with the redirect URI `<PUBLIC_URL>/api/a
 `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Set `OWNER_EMAIL` to your address **before the first start** so
 you own CodeDock.
 
+## SEO, AEO and GEO scores
+
+The scores in Review come from fixed rules in `backend/app/agents/visibility.py`, not from Gemini. The same text always gets
+the same score, and it updates when you edit. Missed rules are given to the agents to work on. A score shows how much of the
+checklist a post meets. It does not predict rankings.
+
 ## Before you put this online
 
 To run it on a server that only you can reach, follow `docs/oracle-server.md` instead. For more people:

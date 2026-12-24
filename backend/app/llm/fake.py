@@ -113,7 +113,6 @@ class FakeLLM:
             "geo": "State the steps as clear, self-contained points",
         }[skill]
         return {
-            "score": {"seo": 78, "aeo": 74, "geo": 71}[skill],
             "suggestions": [{"change": change, "reason": "Easier to find and quote", "impact": 4}],
         }
 

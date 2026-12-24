@@ -71,6 +71,8 @@ test("a post goes from idea to simulated publishing only after a person approves
   await expect(page.getByText(/Approved by/)).toHaveCount(0);
   await expect(page.getByText(/facts were not/)).toBeVisible();
   await expect(page.getByText("Made with AI", { exact: true })).toHaveCount(1);
+  // The score follows the edit: the new caption no longer has steps.
+  await expect(page.getByText("Missed: Steps or a list that is easy to lift out")).toBeVisible();
   await shot(page, "2-review-images");
   if (shots) {
     const size = page.viewportSize()!;

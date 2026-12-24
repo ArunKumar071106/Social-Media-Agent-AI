@@ -95,6 +95,69 @@ function Quality({ variant }: { variant: Variant }) {
   );
 }
 
+const SKILLS = [
+  ["seo", "Search engines"],
+  ["aeo", "Direct answers"],
+  ["geo", "AI assistants"],
+] as const;
+
+function Visibility({ item, variant, label }: { item: Item; variant: Variant; label: string }) {
+  const { draft_scores: drafts, applied } = item.optimization;
+  return (
+    <div className="space-y-5">
+      <p className="text-sm text-muted">
+        Points out of 100 from fixed rules, for this {label} version. The same text always gets the same score. A high
+        score does not promise a ranking, so keep a post you like even if it misses a point.
+      </p>
+      {SKILLS.map(([key, about]) => {
+        const skill = variant.visibility?.[key];
+        if (!skill) return null;
+        return (
+          <section key={key}>
+            <h3 className="flex flex-wrap items-baseline gap-x-3">
+              <span className="font-semibold">{skill.label}</span>
+              <span className="text-2xl font-semibold">{skill.score ?? "–"}</span>
+              <span className="text-sm text-muted">{about}</span>
+            </h3>
+            <ul className="mt-1 space-y-1 text-sm">
+              {skill.checks.map((c) => (
+                <li key={c.label} className="flex justify-between gap-4">
+                  <span className="wrap-anywhere">
+                    <strong className={c.passed ? "text-good" : "text-wait"}>{c.passed ? "Met:" : "Missed:"}</strong>{" "}
+                    {c.label}
+                  </span>
+                  <span className="whitespace-nowrap text-muted">
+                    {c.passed ? c.points : 0} of {c.points}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+      {!!applied?.length && (
+        <section>
+          <h3 className="mb-1 text-sm font-semibold">What the agent changed in the main draft</h3>
+          {drafts && (
+            <p className="mb-2 text-sm text-muted">
+              Score before and after:{" "}
+              {SKILLS.map(([key]) => `${key.toUpperCase()} ${drafts[key]?.map((n) => n ?? "–").join(" to ")}`).join(", ")}.
+              Every platform version is written from this draft.
+            </p>
+          )}
+          <ul className="space-y-1 text-sm">
+            {applied.map((a, n) => (
+              <li key={n}>
+                <strong>{a.skill.toUpperCase()}:</strong> {a.change}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}
+
 function Decision({ variant, brand, reload }: { variant: Variant; brand: Brand; reload: () => Promise<unknown> }) {
   const { busy, error, run } = useAction();
   const label = usePlatforms()(variant.platform).label;
@@ -293,24 +356,7 @@ export default function Page() {
                 )}
               </Panel>
               <Panel title="Search and AI visibility">
-                <dl className="mb-4 flex gap-8">
-                  {["seo", "aeo", "geo"].flatMap((k) => item.optimization.scores?.[k] ?? []).map((s) => (
-                    <div key={s.label}>
-                      <dt className="text-sm text-muted">{s.label}</dt>
-                      <dd className="text-2xl font-semibold">{s.score}</dd>
-                    </div>
-                  ))}
-                </dl>
-                <p className="mb-3 text-sm text-muted">
-                  AI-estimated scores out of 100 for the first draft. These changes were then made:
-                </p>
-                <ul className="space-y-1 text-sm">
-                  {item.optimization.applied?.map((a, n) => (
-                    <li key={n}>
-                      <strong>{a.skill.toUpperCase()}:</strong> {a.change}
-                    </li>
-                  ))}
-                </ul>
+                <Visibility item={item} variant={variant} label={platform(variant.platform).label} />
               </Panel>
               <Panel title="Research behind this post">
                 <Research findings={item.research} />
