@@ -12,7 +12,7 @@ from app.agents.runs import agent_run
 from app.agents.suggestions import suggestions_for
 from app.db import get_db
 from app.graphs.context import brand_context, research_context
-from app.llm.base import LLMError
+from app.llm.base import LLMError, explain
 from app.models import (
     Approval,
     AuditLog,
@@ -209,10 +209,10 @@ def improve_field(
     platform, media, ids = v.platform, v.media, (v.brand_id, v.item.campaign_id, v.item_id)
     db.rollback()  # do not hold a connection while waiting for the model
     try:
-        with agent_run("improve", *ids) as llm:
+        with agent_run("improve", *ids, quick=True) as llm:
             value = improve.run(llm, brand, platform, body.field, draft, body.wish, research)
     except LLMError as exc:
-        raise HTTPException(502, str(exc)) from exc
+        raise HTTPException(502, explain(exc, brand["timezone"])) from exc
     if not value:
         raise HTTPException(502, "The suggestion came back empty. Try again.")
     after = check_rules(platform, draft | {body.field: value}, media, brand["banned_words"])

@@ -241,7 +241,7 @@ export default function Page() {
         ← {item.campaign_goal}
       </Link>
       <PageTitle title={item.title} />
-      {item.status === "failed" && <Notice tone="bad">Writing stopped: {item.error}. Retry it from the campaign.</Notice>}
+      {item.status === "failed" && <Notice tone="bad">Writing stopped: {item.error} Try again from the campaign.</Notice>}
       {writing || !variant ? (
         <Panel>
           <p>The agents are working on this post. This page updates by itself.</p>

@@ -2,7 +2,9 @@
 
 import json
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any, Protocol, TypeVar
+from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel
 
@@ -11,7 +13,23 @@ Image = tuple[bytes, str]  # the file and its content type
 
 
 class LLMError(RuntimeError):
-    """The model failed or kept returning unusable output."""
+    """An agent could not do its work. The message is shown to people."""
+
+
+class RequestFailed(LLMError):
+    """The model service failed, so answers the agent already has are still good."""
+
+    def __init__(self, message: str, resets_at: datetime | None = None):
+        super().__init__(message)
+        self.resets_at = resets_at
+
+
+def explain(exc: Exception, timezone: str) -> str:
+    """The message, with the time a daily limit resets for this brand."""
+    if resets_at := getattr(exc, "resets_at", None):
+        local = resets_at.astimezone(ZoneInfo(timezone))
+        return f"{exc} The limit resets at {local:%H:%M} on {local.day} {local:%B} ({timezone})."
+    return str(exc)
 
 
 @dataclass
@@ -70,13 +88,14 @@ class LLM(Protocol):
         ...
 
 
-def get_llm() -> LLM:
+def get_llm(quick: bool = False) -> LLM:
+    """`quick` is for buttons: a person is waiting, so it gives up sooner."""
     from app.config import get_settings
 
     if get_settings().use_gemini:
         from app.llm.gemini import GeminiLLM
 
-        return GeminiLLM()
+        return GeminiLLM(quick=quick)
     from app.llm.fake import FakeLLM
 
     return FakeLLM()

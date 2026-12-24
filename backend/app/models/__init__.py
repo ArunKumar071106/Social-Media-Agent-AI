@@ -353,6 +353,8 @@ class AgentRun(Base):
     started_at: Mapped[datetime] = ts(default=now)
     finished_at: Mapped[datetime | None] = ts()
     error: Mapped[str] = mapped_column(Text, default="")
+    # Answers of a step that has not finished yet. Emptied when it does. See app/agents/runs.py.
+    answers: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
 
 
 class AuditLog(Base):

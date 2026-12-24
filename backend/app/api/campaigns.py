@@ -9,7 +9,7 @@ from app.agents.runs import agent_run
 from app.api.content import item_summary
 from app.db import get_db
 from app.graphs.context import research_context
-from app.llm.base import LLMError
+from app.llm.base import LLMError, explain
 from app.models import AgentRun, Campaign, CampaignStatus, ContentItem, Role, User
 from app.schemas import CampaignCreate, FindLinks
 from app.security import current_user, require_brand, require_campaign
@@ -67,13 +67,13 @@ def find_links(
     brand = require_brand(db, user, brand_id, Role.EDITOR)
     if not search.available():
         raise HTTPException(409, "Finding links is not set up. Add TAVILY_API_KEY to .env.")
-    names = [brand.name, brand.organization.name]
+    names, timezone = [brand.name, brand.organization.name], brand.timezone
     db.rollback()  # do not hold a connection while waiting for other services
     try:
-        with agent_run("search", brand_id) as llm:
+        with agent_run("search", brand_id, quick=True) as llm:
             return search.find_links(llm, names, body.goal)
     except (search.SearchFailed, LLMError) as exc:
-        raise HTTPException(502, str(exc)) from exc
+        raise HTTPException(502, explain(exc, timezone)) from exc
 
 
 @router.get("/campaigns/{campaign_id}")

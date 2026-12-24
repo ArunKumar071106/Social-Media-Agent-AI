@@ -52,6 +52,10 @@ that one image.
 
 If a model is not available, change `GEMINI_MODEL` or `GEMINI_FAST_MODEL` in `.env`.
 
+The free plan allows few requests a day for each model, and the campaign page shows about how many a campaign needs. If one
+text model is busy or used up, the app tries the other one once. If both fail, **Try again** continues with the work that
+is already done. Image creation never switches models.
+
 On Gemini's free plan, Google may use what you send to improve its products, and people may read it. Turn on billing for
 the Google Cloud project before you add client material.
 

@@ -12,6 +12,7 @@ from sqlalchemy import func, select
 from app.config import get_settings
 from app.db import engine, transaction
 from app.graphs import content, planning
+from app.llm.base import RequestFailed, explain
 from app.models import Campaign, CampaignStatus, ContentItem, ItemStatus
 
 log = logging.getLogger(__name__)
@@ -41,6 +42,11 @@ def only_one(key: uuid.UUID) -> Iterator[None]:
 def checkpointer() -> Iterator[PostgresSaver]:
     with PostgresSaver.from_conn_string(get_settings().psycopg_url) as saver:
         yield saver
+
+
+def _reason(exc: Exception, timezone: str) -> str:
+    saved = " Finished work is saved, so trying again continues from here." if isinstance(exc, RequestFailed) else ""
+    return (explain(exc, timezone) + saved)[:2000]
 
 
 def _advance(graph, thread_id: str, first_input: dict, decision: dict | None = None) -> None:
@@ -74,7 +80,8 @@ def advance_campaign(campaign_id: uuid.UUID) -> list[uuid.UUID]:
                 with transaction() as db:
                     campaign = db.get(Campaign, campaign_id)
                     if campaign:  # it may have been deleted meanwhile
-                        campaign.status, campaign.error = CampaignStatus.FAILED, str(exc)[:2000]
+                        campaign.status = CampaignStatus.FAILED
+                        campaign.error = _reason(exc, campaign.brand.timezone)
                 return []
         with transaction() as db:
             queued = select(ContentItem.id).where(
@@ -99,4 +106,4 @@ def advance_item(item_id: uuid.UUID) -> None:
             with transaction() as db:
                 item = db.get(ContentItem, item_id)
                 if item:  # it may have been deleted meanwhile
-                    item.status, item.error = ItemStatus.FAILED, str(exc)[:2000]
+                    item.status, item.error = ItemStatus.FAILED, _reason(exc, item.brand.timezone)

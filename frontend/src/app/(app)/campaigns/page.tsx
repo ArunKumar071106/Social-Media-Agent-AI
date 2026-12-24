@@ -10,6 +10,10 @@ import type { Campaign, FoundLinks } from "@/lib/types";
 
 const split = (text: string) => text.split(/\s+/).filter(Boolean);
 
+// Each link and the plan; findings if there is material; then for each post: draft, three reviews, edit, check, versions.
+const requests = (links: number, notes: boolean, posts: number, platforms: number) =>
+  links + 1 + (links || notes ? 1 : 0) + posts * (6 + platforms);
+
 /** Suggests pages. Nothing is used until the person adds it to the campaign. */
 function FindLinks({ goal, links, onAdd }: { goal: string; links: string[]; onAdd: (urls: string[]) => void }) {
   const { brand } = useSession();
@@ -177,6 +181,12 @@ function NewCampaign() {
             onChange={(e) => setCount(Number(e.target.value))}
           />
         </Labeled>
+        {!config.demo_ai && count > 0 && platforms.length > 0 && (
+          <p className="text-sm text-muted">
+            Uses about {requests(split(links).length, !!notes.trim(), count, platforms.length)} Gemini requests, or more if
+            posts need rewriting. Gemini&apos;s free plan has a small daily limit.
+          </p>
+        )}
         {error && <Notice tone="bad">{error}</Notice>}
         <Button tone="primary" type="submit" disabled={busy || !platforms.length}>
           Start campaign
