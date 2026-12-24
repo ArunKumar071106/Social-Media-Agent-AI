@@ -111,6 +111,8 @@ you own CodeDock.
 
 ## Before you put this online
 
+To run it on a server that only you can reach, follow `docs/oracle-server.md` instead. For more people:
+
 - Set `ENV=production`. This turns off the password-free development sign-in and requires a strong `SECRET_KEY`.
 - Serve it over HTTPS and set `PUBLIC_URL`. Use new database and storage passwords; the ones in
   `docker-compose.yml` are for local use only.

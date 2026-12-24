@@ -13,3 +13,5 @@ backend/.media/
 frontend/test-results/
 frontend/playwright-report/
 *.rdb
+app.dump
+media.tar.gz

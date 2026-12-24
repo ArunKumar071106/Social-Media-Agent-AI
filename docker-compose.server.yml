@@ -1,0 +1,17 @@
+# Added on a server, so everything starts again after a crash or restart. See docs/oracle-server.md.
+# It opens no ports: the app stays reachable only from the server itself, through SSH.
+services:
+  postgres:
+    restart: unless-stopped
+  redis:
+    restart: unless-stopped
+  storage:
+    restart: unless-stopped
+  api:
+    restart: unless-stopped
+  worker:
+    restart: unless-stopped
+  beat:
+    restart: unless-stopped
+  web:
+    restart: unless-stopped
