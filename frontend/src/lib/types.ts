@@ -132,6 +132,8 @@ export interface Variant {
   publish_at: string | null;
   approval: { by: string; at: string } | null;
   publication: { status: string; published_at: string | null; url: string; simulated: boolean; error: string } | null;
+  /** An approved edit that no style suggestion has used yet. */
+  teaches_style?: boolean;
   /** Only when one post is opened. */
   visibility?: Record<
     string,

@@ -352,6 +352,15 @@ export default function Page() {
                   <div className="space-y-5">
                     <Post variant={variant} />
                     <Quality variant={variant} />
+                    {variant.teaches_style && (
+                      <p className="mt-2 text-sm text-muted">
+                        The agents can learn from your edit. See{" "}
+                        <Link href="/brand" className="text-accent underline">
+                          Style rules on the Brand page
+                        </Link>
+                        .
+                      </p>
+                    )}
                   </div>
                 )}
               </Panel>

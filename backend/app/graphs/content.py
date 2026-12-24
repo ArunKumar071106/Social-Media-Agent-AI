@@ -11,7 +11,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 from sqlalchemy import select
 
-from app.agents import adaptation, creation, optimization, quality
+from app.agents import adaptation, creation, optimization, quality, style
 from app.agents.runs import agent_run
 from app.agents.suggestions import suggestions_for
 from app.db import transaction
@@ -82,9 +82,12 @@ def adaptation_node(state: ContentState) -> dict:
         for platform, content in posts.items():
             variant = existing.get(platform)
             if variant is None:
-                db.add(ContentVariant(brand_id=brand_id, item_id=item_id, platform=platform, content=content))
+                variant = ContentVariant(brand_id=brand_id, item_id=item_id, platform=platform, content=content)
+                db.add(variant)
             else:
                 variant.content, variant.status, variant.qa = content, VariantStatus.DRAFT, {}
+            db.flush()
+            style.remember(db, variant)
     return {}
 
 

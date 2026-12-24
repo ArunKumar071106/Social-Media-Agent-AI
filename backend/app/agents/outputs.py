@@ -80,6 +80,16 @@ class Suggestion(BaseModel):
     impact: int = Field(ge=1, le=5)
 
 
+class StyleSuggestion(BaseModel):
+    rule: str
+    reason: str
+    edits: list[int]
+
+
+class StyleSuggestions(BaseModel):
+    rules: list[StyleSuggestion]
+
+
 class SkillReview(BaseModel):
     suggestions: list[Suggestion]
 

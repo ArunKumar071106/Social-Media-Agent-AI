@@ -326,6 +326,37 @@ class LearnedWeight(Base):
     simulated: Mapped[bool] = mapped_column(default=False)
 
 
+class AiDraft(Base):
+    """What the agent wrote for a post, to compare with what a person approved. See app/agents/style.py."""
+
+    __tablename__ = "ai_drafts"
+    variant_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("content_variants.id", ondelete="CASCADE"), primary_key=True
+    )
+    brand_id: Mapped[uuid.UUID] = fk("brands.id")
+    content: Mapped[dict] = mapped_column(JSONB)
+    # A fingerprint of the edit that suggestions have already used.
+    learned: Mapped[str] = mapped_column(String(64), default="")
+
+
+class StyleRule(Base):
+    """How this brand likes its posts written. Agents only follow active rules, and only people make them active."""
+
+    __tablename__ = "style_rules"
+    __table_args__ = (
+        UniqueConstraint("brand_id", "text"),
+        CheckConstraint("status in ('suggested','active','dismissed')", name="ck_style_rule_status"),
+    )
+    id: Mapped[uuid.UUID] = pk()
+    brand_id: Mapped[uuid.UUID] = fk("brands.id")
+    text: Mapped[str] = mapped_column(String(200))
+    reason: Mapped[str] = mapped_column(Text, default="")
+    seen_in: Mapped[int] = mapped_column(default=0)
+    of: Mapped[int] = mapped_column(default=0)
+    status: Mapped[str] = mapped_column(String(20), default="suggested")
+    created_at: Mapped[datetime] = ts(default=now)
+
+
 class MediaAsset(Base):
     __tablename__ = "media_assets"
     id: Mapped[uuid.UUID] = pk()

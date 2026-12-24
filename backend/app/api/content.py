@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app import review
-from app.agents import improve
+from app.agents import improve, style
 from app.agents.quality import blocking, check_rules
 from app.agents.runs import agent_run
 from app.agents.suggestions import suggestions_for
@@ -139,7 +139,9 @@ def get_item(item_id: uuid.UUID, user: User = Depends(current_user), db: Session
     research = research_context(db, item.campaign_id)
     has_sources = any(f["sources"] for f in research)
     variants = variants_json(db, item.variants)
+    teaching = {v.id for _, v in style.new_edits(db, item.brand_id)}
     for v in variants:
+        v["teaches_style"] = v["id"] in teaching
         v["visibility"] = score_post(v["platform"], v["content"], item.keywords, item.brand.name, has_sources)
     return {
         **item_summary(item),

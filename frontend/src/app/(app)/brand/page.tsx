@@ -3,6 +3,7 @@
 import { Suspense, useState } from "react";
 import { DeleteAccount, DeleteForever } from "@/components/deletion";
 import { LinkedInPanel } from "@/components/linkedin";
+import { StylePanel } from "@/components/style";
 import { Button, INPUT, Labeled, Notice, PageTitle, Panel, useAction } from "@/components/ui";
 import { api, useApi } from "@/lib/api";
 import { lines } from "@/lib/format";
@@ -188,7 +189,10 @@ function AddBrand() {
           e.preventDefault();
           run(async () => {
             const org = target === "new" ? (await api<{ id: string }>("POST", "/orgs", { name })).id : target;
-            const added = await api<Brand>("POST", `/orgs/${org}/brands`, { name, timezone: brand.timezone });
+            const added = await api<Brand>("POST", `/orgs/${org}/brands`, {
+              name,
+              timezone: brand.timezone,
+            });
             await reloadBrands();
             chooseBrand(added.id);
           });
@@ -223,17 +227,20 @@ export default function Page() {
     <>
       <PageTitle title="Brand" />
       <div className="grid items-start gap-5 lg:grid-cols-[2fr_1fr]">
-        <Panel>
-          {brand.is_placeholder && (
-            <div className="mb-5">
-              <Notice tone="info">
-                This is placeholder text, not real information about {brand.name}. Replace it and save; the agents base
-                everything on it.
-              </Notice>
-            </div>
-          )}
-          <Profile key={brand.id} brand={brand} onSaved={reloadBrands} />
-        </Panel>
+        <div className="space-y-5">
+          <Panel>
+            {brand.is_placeholder && (
+              <div className="mb-5">
+                <Notice tone="info">
+                  This is placeholder text, not real information about {brand.name}. Replace it and save; the agents
+                  base everything on it.
+                </Notice>
+              </div>
+            )}
+            <Profile key={brand.id} brand={brand} onSaved={reloadBrands} />
+          </Panel>
+          <StylePanel key={`style-${brand.id}`} brand={brand} />
+        </div>
         <div className="space-y-5">
           <Suspense>
             <LinkedInPanel key={`linkedin-${brand.id}`} brand={brand} />
@@ -244,8 +251,8 @@ export default function Page() {
             <Panel title={`Delete ${org.name}`}>
               <DeleteForever key={org.id} what="Delete this client" confirm={org.name} path={`/orgs/${org.id}/delete`}>
                 <p>
-                  This deletes every brand of {org.name}, with its campaigns, posts, files, results and history. People who
-                  belong to no other client lose their account.
+                  This deletes every brand of {org.name}, with its campaigns, posts, files, results and history. People
+                  who belong to no other client lose their account.
                 </p>
                 <p>Posts that are already on LinkedIn stay there. Delete those on LinkedIn.</p>
               </DeleteForever>

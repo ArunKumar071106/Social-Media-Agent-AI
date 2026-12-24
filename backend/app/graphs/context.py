@@ -9,6 +9,7 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.agents.style import active_rules
 from app.models import Brand, ContentItem, ResearchFinding
 
 
@@ -28,6 +29,7 @@ def brand_context(db: Session, brand: Brand, exclude_campaign: uuid.UUID | None 
         "topics": p.topics,
         "competitors": p.competitors,
         "banned_words": p.banned_words,
+        "style_rules": active_rules(db, brand.id),
         "recent_content": list(db.scalars(recent.order_by(ContentItem.created_at.desc()).limit(30))),
     }
 

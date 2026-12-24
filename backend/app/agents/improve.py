@@ -12,11 +12,13 @@ You are the Content Creation Agent. Improve only the {label} of this {platform} 
 Make the first line earn attention, cut filler, and keep one clear idea. Keep the brand's tone, the language and the
 meaning. Use only facts that are already in the post or the research. Do not add hashtags to it.{limit}
 If `wish` is present, follow it.
+Follow the brand's `style_rules` too, unless the wish says otherwise.
 """
 TAGS = """
 You are the Content Creation Agent. Suggest better {label} for this {platform} post. {guidance}
 Pick specific ones that people interested in this exact subject follow or search for. Avoid broad ones such as
 technology, business or innovation. No # sign and no spaces inside one. If `wish` is present, follow it.
+Follow the brand's `style_rules` too, unless the wish says otherwise.
 """
 
 

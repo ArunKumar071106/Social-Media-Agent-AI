@@ -70,6 +70,14 @@ class BrandUpdate(BrandCreate):
     banned_words: Tags = []
 
 
+class StyleRuleCreate(BaseModel):
+    text: ShortText
+
+
+class StyleRuleUpdate(StyleRuleCreate):
+    status: Literal["active", "dismissed"]
+
+
 Goal = Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=2000)]
 
 

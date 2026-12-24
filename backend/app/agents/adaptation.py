@@ -12,6 +12,7 @@ paste. {guidance} Respect every length limit in the schema. The first line must 
 because many readers see only that. Put hashtags only in the hashtags field, without the # sign. Choose
 specific hashtags people interested in this subject follow, not broad ones such as technology, business or
 innovation. Add no facts that are not in the master content.
+Follow every rule in the brand's `style_rules`, unless it would break a length limit or make something untrue.
 Meet the points in `aims` where they fit. Skip one if it would make the post read worse or say something untrue.
 """
 

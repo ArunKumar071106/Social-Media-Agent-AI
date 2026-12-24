@@ -23,7 +23,7 @@ This policy covers [APP NAME], our tool for planning, writing, approving and pub
 |---|---|---|
 | Your email address and name | Google, when you sign in | To sign you in and show your team who did what |
 | Your role in each client team | A team owner | To decide what you can see and do |
-| Brand details, campaign goals, posts, review notes, and uploaded images or videos | You and your team | To create, review and publish content |
+| Brand details, campaign goals, posts, edits, style rules, review notes, and uploaded images or videos | You and your team | To create, review and publish content |
 | A record of actions, such as who approved, scheduled or published a post, and when | Your use of the App | To prove that a person approved each post, and to fix problems |
 | Links and notes you add to a campaign, and research summaries made from them | You and your team, and the pages you link to | To support the content of posts |
 | Technical logs, such as IP addresses and errors | Our servers | Security and troubleshooting |
@@ -69,7 +69,7 @@ only to run your account in the App. We don't use them for advertising, sell the
 ## Artificial intelligence
 
 The App uses Google's Gemini API to research, write and check posts. We send it the brand details, campaign goals,
-links, notes, draft posts and review notes your team enters. Gemini opens the links you add. If you ask the App to create
+links, notes, draft posts, your edits to them, style rules and review notes your team enters. Gemini opens the links you add. If you ask the App to create
 an image or suggest alt text, we also send the visual brief or the image. Please don't put confidential or personal
 information about other people in those fields, or ask for alt text on images that show people who have not agreed.
 

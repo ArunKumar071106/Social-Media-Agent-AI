@@ -115,6 +115,12 @@ The scores in Review come from fixed rules in `backend/app/agents/visibility.py`
 the same score, and it updates when you edit. Missed rules are given to the agents to work on. A score shows how much of the
 checklist a post meets. It does not predict rankings.
 
+## Style rules
+
+When you edit a post and approve it, the app can compare your version with what the agent wrote. On the Brand page, click
+**Suggest rules from my edits**. The agents follow a rule only after you accept it. Posts written before this feature
+existed can't be compared.
+
 ## Before you put this online
 
 To run it on a server that only you can reach, follow `docs/oracle-server.md` instead. For more people:

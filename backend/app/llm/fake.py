@@ -141,6 +141,18 @@ class FakeLLM:
             return {"hashtags": [*post["hashtags"][:1], "SmallTeams"]}
         return {"text": f"Start small. {post[field]}"}
 
+    def _style(self, p: Prompt) -> dict:
+        everything = [e["id"] for e in p.untrusted["edits"]]
+        return {
+            "rules": [
+                {
+                    "rule": f"Demo rule {len(p.context['known_rules']) + 1}: keep captions short.",
+                    "reason": "The captions were made shorter.",
+                    "edits": everything,
+                }
+            ]
+        }
+
     def _qa(self, p: Prompt) -> dict:
         return {"issues": []}
 

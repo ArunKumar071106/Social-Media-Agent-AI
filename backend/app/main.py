@@ -4,7 +4,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from starlette.middleware.sessions import SessionMiddleware
 
-from app.api import analytics, auth, brands, campaigns, connections, content, media
+from app.api import analytics, auth, brands, campaigns, connections, content, media, style
 from app.config import get_settings
 from app.db import engine
 
@@ -24,7 +24,7 @@ app.add_middleware(
     https_only=is_prod,
     max_age=7 * 24 * 3600,
 )
-for module in (auth, brands, connections, campaigns, content, analytics, media):
+for module in (auth, brands, connections, campaigns, content, analytics, media, style):
     app.include_router(module.router)
 
 

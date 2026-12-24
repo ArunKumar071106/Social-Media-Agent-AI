@@ -108,6 +108,16 @@ test("a post goes from idea to simulated publishing only after a person approves
   await shot(page, "6-dashboard");
   await page.getByRole("link", { name: "Brand", exact: true }).click();
   await expect(page.getByText("This is placeholder text")).toBeVisible();
+  // The caption edited above teaches a rule, which counts only once a person accepts it.
+  await page.getByRole("button", { name: "Suggest rules from my edits" }).click();
+  await expect(page.getByLabel("Suggested rule")).toHaveValue(/keep captions short/);
   await shot(page, "7-brand");
+  const rule = `Use plain words ${Date.now()}.`;
+  await page.getByLabel("Suggested rule").fill(rule);
+  await page.getByRole("button", { name: "Use this rule" }).click();
+  await expect(page.getByRole("button", { name: `Remove rule: ${rule}` })).toBeVisible();
+  await expect(page.getByText("Nothing new to learn from")).toBeVisible();
+  await page.getByRole("button", { name: `Remove rule: ${rule}` }).click();
+  await expect(page.getByText(rule)).toHaveCount(0);
   expect(problems).toEqual([]);
 });
