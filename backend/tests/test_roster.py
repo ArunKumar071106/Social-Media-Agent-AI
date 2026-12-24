@@ -180,12 +180,13 @@ def test_every_agent_has_its_model(team):
         "improve": big,
         "optimization": "gemini-3.5-flash-lite",
         "adaptation": "openai/gpt-oss-20b",
-        "quality": "openrouter/free",
+        "quality": flash,
     }
     assert {agent: team(agent)[0] for agent in expected} == expected
 
 
-def test_stand_ins(team):
+def test_stand_ins(team, monkeypatch):
+    monkeypatch.setattr(get_settings(), "reviewer_model", "openrouter:openrouter/free")
     down, free, big = Unavailable("Busy."), "openrouter/free", "openai/gpt-oss-120b"
     assert team("quality", {free: down}) == [free, "gemini-standin"]
     assert team("quality", {free: down, "gemini-standin": down}) == [free, "gemini-standin", big]
@@ -208,7 +209,8 @@ def test_settings_must_name_a_service():
             Settings(creator_model=bad)
 
 
-def test_the_check_shows_each_agent(team, capsys):
+def test_the_check_shows_each_agent(team, capsys, monkeypatch):
+    monkeypatch.setattr(get_settings(), "reviewer_model", "openrouter:openrouter/free")
     team("quality", {"openai/gpt-oss-20b": Unavailable("Down.")}, keys=("groq",))
     assert roster.check() is False
     out = capsys.readouterr().out.splitlines()

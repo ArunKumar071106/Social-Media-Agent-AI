@@ -60,9 +60,9 @@ that one image.
 | Content Creator | `CREATOR_MODEL` | `groq:openai/gpt-oss-120b` |
 | SEO Specialist | `SEO_MODEL` | `gemini:gemini-3.5-flash-lite` |
 | Platform Adapter | `ADAPTER_MODEL` | `groq:openai/gpt-oss-20b` |
-| Reviewer | `REVIEWER_MODEL` | `openrouter:openrouter/free` |
+| Reviewer | `REVIEWER_MODEL` | `gemini:gemini-3.8-flash` |
 
-Add `GROQ_API_KEY` and `OPENROUTER_API_KEY` to `.env`. Without them, Gemini does that work. The supervisor's model does
+Add `GROQ_API_KEY` to `.env`. Without it, Gemini does that work. The supervisor's model does
 small jobs, such as style rules and alt text. The order of the steps is fixed, so no model decides it. Reading links and
 images always uses Gemini. This asks each model one tiny question:
 
@@ -74,8 +74,8 @@ Free plans allow few requests, and the campaign page shows about how many a camp
 `GEMINI_MODEL`, `GEMINI_FAST_MODEL` and `GROQ_STANDIN_MODEL` stand in. If all fail, **Try again** continues with the work that
 is already done. Image creation never switches models.
 
-OpenRouter's free models may keep what they are sent or learn from it. The Reviewer sends them the brand profile, the draft
-posts and the research. To avoid that, set `REVIEWER_MODEL=gemini:gemini-3.8-flash`.
+OpenRouter also works, for example `REVIEWER_MODEL=openrouter:openrouter/free` with an `OPENROUTER_API_KEY`. No agent uses
+it by default, because its free models may keep what they are sent or learn from it.
 
 On Gemini's free plan, Google may use what you send to improve its products, and people may read it. Turn on billing for
 the Google Cloud project before you add client material.

@@ -32,7 +32,7 @@ class Settings(BaseSettings):
     creator_model: str = "groq:openai/gpt-oss-120b"
     seo_model: str = "gemini:gemini-3.5-flash-lite"
     adapter_model: str = "groq:openai/gpt-oss-20b"
-    reviewer_model: str = "openrouter:openrouter/free"
+    reviewer_model: str = "gemini:gemini-3.8-flash"
     # These stand in when a model above is used up, busy or has no key.
     gemini_model: str = "gemini-3.8-flash"
     gemini_fast_model: str = "gemini-3.5-flash-lite"

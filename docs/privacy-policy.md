@@ -68,7 +68,7 @@ only to run your account in the App. We don't use them for advertising, sell the
 
 ## Artificial intelligence
 
-The App uses Google's Gemini API, Groq and OpenRouter to research, write and check posts. We send them the brand
+The App uses Google's Gemini API and Groq to research, write and check posts. We send them the brand
 details, campaign goals, links, notes, draft posts, your edits to them, style rules and review notes your team enters.
 Gemini opens the links you add. If you ask the App to create an image or suggest alt text, we also send the visual brief
 or the image. Please don't put confidential or personal information about other people in those fields, or ask for alt
@@ -83,10 +83,9 @@ its products and human reviewers may read it. If you use the free tier, say that
 We use the paid version of the Gemini API. Under Google's terms for paid services, Google does not use this content to
 improve its products. Google keeps prompts and answers for a limited time to detect misuse.
 
-<!-- CHECK: read the current terms of Groq and OpenRouter. OpenRouter passes text to other companies, and free models may
-keep it or learn from it. If you set REVIEWER_MODEL to another service, remove OpenRouter from this policy. -->
-Groq runs the models that write posts. OpenRouter passes the brand details, draft posts and research to another company's
-model, which checks the posts. That company can differ each time, and may keep the text or use it to improve its models.
+<!-- CHECK: read Groq's current terms. If you give an agent a model from OpenRouter, add OpenRouter to this policy: it
+passes text to other companies, and free models may keep it or learn from it. -->
+Groq runs models that write posts, and stands in when Gemini can't answer.
 
 AI can make mistakes. A person must review and approve each post before it is published.
 
@@ -99,7 +98,7 @@ and don't send them to an AI provider.
 ## Who receives information
 
 - **Google**, for sign-in and the Gemini API
-- **Groq** and **OpenRouter**, with the companies whose models OpenRouter uses, to write and check posts
+- **Groq**, to write posts and stand in for Gemini
 - **Tavily**, which receives search words when you use **Find links**
 - **LinkedIn**, which receives the posts you choose to publish. Published posts are public
 - **[HOSTING PROVIDER]** in [COUNTRY], which hosts the App, its database and uploaded files
