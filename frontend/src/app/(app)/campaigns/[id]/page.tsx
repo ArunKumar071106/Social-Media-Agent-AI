@@ -27,12 +27,14 @@ function Progress({ runs, posts }: { runs: Run[]; posts: number }) {
         const goal = n < 2 ? 1 : posts;
         const running = mine.some((r) => r.status === "running");
         const complete = done >= goal;
+        const model = mine.findLast((r) => r.model)?.model.split("/").at(-1);
         return (
           <li key={key} className="bg-panel p-4">
             <p className="text-sm font-semibold">{label}</p>
             <p className={`text-sm ${complete ? "text-good" : running ? "text-accent" : "text-muted"}`}>
               {complete ? "Done" : running ? "Working…" : done ? `${done} of ${goal}` : "Waiting"}
             </p>
+            {model && <p className="text-xs wrap-anywhere text-muted">{model}</p>}
           </li>
         );
       })}
@@ -138,7 +140,7 @@ export default function Page() {
               )}
               <Sources links={data.links} notes={data.notes} />
             </Panel>
-            {tokens > 0 && <p className="text-sm text-muted">{number(tokens)} Gemini tokens used</p>}
+            {tokens > 0 && <p className="text-sm text-muted">{number(tokens)} AI tokens used</p>}
           </div>
         </div>
       </div>

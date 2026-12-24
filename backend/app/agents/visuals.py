@@ -28,4 +28,4 @@ def create(llm: MeteredLLM, platform: str, brief: str, post: str) -> bytes:
 
 def describe(llm: MeteredLLM, data: bytes, content_type: str, post: str) -> str:
     prompt = Prompt("alt_text", DESCRIBE, {"post": post[:2000]})
-    return llm.generate(prompt, AltText, fast=True, image=(data, content_type)).alt_text.strip()[:MAX_ALT]
+    return llm.generate(prompt, AltText, image=(data, content_type)).alt_text.strip()[:MAX_ALT]

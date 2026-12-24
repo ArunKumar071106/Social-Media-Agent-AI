@@ -144,7 +144,7 @@ class Reader:
     def read_page(self, prompt, url):
         return self.pages.get(url, "")
 
-    def generate(self, prompt, schema, fast=False):
+    def generate(self, prompt, schema):
         self.prompts.append(prompt)
         findings = [{"kind": "topic", "title": str(i), "summary": "s", "source_ids": i} for i in self.source_ids]
         return schema(summary="sum", findings=findings, timing_hints=[])

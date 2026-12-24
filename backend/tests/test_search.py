@@ -28,7 +28,7 @@ def tavily(monkeypatch):
     monkeypatch.setattr(get_settings(), "tavily_api_key", "tv-secret")
     monkeypatch.setattr(type(get_settings()), "use_gemini", property(lambda s: True))
     # The model stays the demo one: only the search itself takes the real path.
-    monkeypatch.setattr("app.agents.runs.get_llm", lambda quick: FakeLLM())
+    monkeypatch.setattr("app.agents.runs.get_llm", lambda agent, quick: FakeLLM())
     return sent, answers
 
 

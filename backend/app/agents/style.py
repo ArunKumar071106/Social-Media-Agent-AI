@@ -84,7 +84,7 @@ def run(llm: MeteredLLM, edits: list[dict], known: list[str]) -> list[dict]:
     ]
     prompt = Prompt("style", INSTRUCTIONS, {"known_rules": known}, {"edits": shown})
     seen, result = {r.casefold() for r in known}, []
-    for r in llm.generate(prompt, StyleSuggestions, fast=True).rules:
+    for r in llm.generate(prompt, StyleSuggestions).rules:
         text = " ".join(r.rule.split())[:200]
         backing = {i for i in r.edits if 0 <= i < len(edits)}
         if text and backing and text.casefold() not in seen:

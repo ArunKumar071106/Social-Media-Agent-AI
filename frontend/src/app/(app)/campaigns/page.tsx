@@ -37,13 +37,16 @@ function FindLinks({ goal, links, onAdd }: { goal: string; links: string[]; onAd
           {busy ? "Searching…" : "Find links"}
         </Button>
         <p className="text-sm text-muted">
-          {goal.trim().length < 5 ? "Write the goal first." : "Searches the web for pages about your goal. You choose which to use."}
+          {goal.trim().length < 5
+            ? "Write the goal first."
+            : "Searches the web for pages about your goal. You choose which to use."}
         </p>
       </div>
       {error && <Notice tone="bad">{error}</Notice>}
       {found && (
         <div role="status" className="text-sm text-muted">
-          Searched for: {found.searches.join("; ")}.{!found.links.length && " No suitable pages found. Try a more specific goal."}
+          Searched for: {found.searches.join("; ")}.
+          {!found.links.length && " No suitable pages found. Try a more specific goal."}
         </div>
       )}
       {fresh.length > 0 && (
@@ -69,7 +72,9 @@ function FindLinks({ goal, links, onAdd }: { goal: string; links: string[]; onAd
               </div>
             </div>
           ))}
-          {chosen.length > room && <p className="text-sm text-wait">A campaign can have 10 links. Untick some first.</p>}
+          {chosen.length > room && (
+            <p className="text-sm text-wait">A campaign can have 10 links. Untick some first.</p>
+          )}
           <Button disabled={!chosen.length || chosen.length > room} onClick={() => onAdd(chosen.map((l) => l.url))}>
             Add {chosen.length} {chosen.length === 1 ? "link" : "links"}
           </Button>
@@ -183,8 +188,8 @@ function NewCampaign() {
         </Labeled>
         {!config.demo_ai && count > 0 && platforms.length > 0 && (
           <p className="text-sm text-muted">
-            Uses about {requests(split(links).length, !!notes.trim(), count, platforms.length)} Gemini requests, or more if
-            posts need rewriting. Gemini&apos;s free plan has a small daily limit.
+            Uses about {requests(split(links).length, !!notes.trim(), count, platforms.length)} AI requests, or more if
+            posts need rewriting. Free AI plans have small daily limits.
           </p>
         )}
         {error && <Notice tone="bad">{error}</Notice>}
@@ -214,7 +219,10 @@ export default function Page() {
             <ul className="divide-y divide-line">
               {data.map((c) => (
                 <li key={c.id}>
-                  <Link href={`/campaigns/${c.id}`} className="flex items-start justify-between gap-4 py-3 hover:text-accent">
+                  <Link
+                    href={`/campaigns/${c.id}`}
+                    className="flex items-start justify-between gap-4 py-3 hover:text-accent"
+                  >
                     <span>
                       <span className="line-clamp-2 font-medium">{c.goal}</span>
                       <span className="text-sm text-muted">

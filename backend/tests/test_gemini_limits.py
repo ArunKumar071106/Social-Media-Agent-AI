@@ -18,7 +18,7 @@ from app.llm.gemini import GeminiLLM
 from app.models import AgentRun, Brand
 from app.seed import seed
 
-MAIN, FAST = "gemini-4-hydrogen", "gemini-3.8-flash"
+MAIN, FAST = "gemini-3.8-flash", "gemini-3.5-flash-lite"
 
 
 def failure(code, quota="", value="20", wait=""):

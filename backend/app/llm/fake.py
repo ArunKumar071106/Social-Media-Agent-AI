@@ -21,9 +21,7 @@ class FakeLLM:
     overrides: dict[str, Callable[[Prompt], Any]] = {}
     calls: list[Prompt] = []
 
-    def generate(
-        self, prompt: Prompt, schema: type[T], fast: bool = False, image: Image | None = None
-    ) -> tuple[T, Usage]:
+    def generate(self, prompt: Prompt, schema: type[T], image: Image | None = None) -> tuple[T, Usage]:
         FakeLLM.calls.append(prompt)
         task = prompt.task.split(":")[0]
         fn = self.overrides.get(prompt.task) or self.overrides.get(task) or getattr(self, f"_{task}")

@@ -43,7 +43,7 @@ def available() -> bool:
 
 def find_links(llm: MeteredLLM, names: list[str], goal: str) -> dict:
     """`names` are the brand and client names that must not leave the app."""
-    plan = llm.generate(Prompt("search_words", INSTRUCTIONS, {"goal": goal}), SearchPlan, fast=True)
+    plan = llm.generate(Prompt("search_words", INSTRUCTIONS, {"goal": goal}), SearchPlan)
     words = [re.sub(r"\s+", " ", s).strip()[:100] for s in plan.searches]
     searches = [w for w in dict.fromkeys(words) if w and not any(_names(n, w) for n in names)][:MAX_SEARCHES]
     if not searches:

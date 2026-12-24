@@ -14,17 +14,19 @@ from app.models import AgentRun, now
 
 
 class MeteredLLM:
-    def __init__(self, quick: bool = False, run_id: uuid.UUID | None = None, answers: dict | None = None) -> None:
-        self.llm = get_llm(quick)
+    def __init__(
+        self, agent: str, quick: bool = False, run_id: uuid.UUID | None = None, answers: dict | None = None
+    ) -> None:
+        self.llm = get_llm(agent, quick)
         self.usage = Usage()
         self.run_id = run_id  # where to keep answers, if they are kept
         self.answers = answers or {}
 
-    def generate(self, prompt: Prompt, schema: type[T], fast: bool = False, image: Image | None = None) -> T:
-        key = self._key(prompt, schema.__name__, fast)
+    def generate(self, prompt: Prompt, schema: type[T], image: Image | None = None) -> T:
+        key = self._key(prompt, schema.__name__)
         if not image and key in self.answers:
             return schema.model_validate(self.answers[key])
-        value, usage = self.llm.generate(prompt, schema, fast, image)
+        value, usage = self.llm.generate(prompt, schema, image)
         self.usage.add(usage)
         if not image:
             self._keep(key, value.model_dump(mode="json"))
@@ -71,7 +73,7 @@ def agent_run(
     item_id: uuid.UUID | None = None,
     quick: bool = False,
 ) -> Iterator[MeteredLLM]:
-    """`quick` is for buttons. Other runs are steps: if Gemini fails halfway, the next run of the same step
+    """`quick` is for buttons. Other runs are steps: if the AI service fails halfway, the next run of the same step
     continues with the answers this one already has."""
     same_step = (
         AgentRun.agent == agent,
@@ -89,13 +91,13 @@ def agent_run(
         db.add(run)
         db.flush()
         run_id = run.id
-    llm = MeteredLLM(quick, None if quick else run_id, answers)
+    llm = MeteredLLM(agent, quick, None if quick else run_id, answers)
     error, unfinished = "", False
     try:
         yield llm
     except Exception as exc:
         error = str(exc)[:2000] or type(exc).__name__
-        # Only if Gemini failed. If an answer caused the problem, keeping it would make every new try fail too.
+        # Only if the AI service failed. If an answer caused the problem, keeping it would break every new try too.
         unfinished = isinstance(exc, RequestFailed)
         raise
     finally:

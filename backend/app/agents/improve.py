@@ -32,7 +32,7 @@ def run(
     context = {"brand": brand, "post": draft} | ({"wish": wish} if wish else {})
     if field == "hashtags":
         prompt = Prompt("improve:hashtags", TAGS.format(**names), context, {"research": research})
-        tags = llm.generate(prompt, ImprovedTags, fast=True).hashtags
+        tags = llm.generate(prompt, ImprovedTags).hashtags
         cleaned = (t.replace("#", "").replace(",", " ").strip() for t in tags)
         return [t for t in dict.fromkeys(cleaned) if t][: f.max_items]
     prompt = Prompt(f"improve:{field}", TEXT.format(**names, limit=limit), context, {"research": research})

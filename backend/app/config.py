@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import model_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEV_SECRET = "dev-only-secret-change-me"
@@ -23,8 +23,20 @@ class Settings(BaseSettings):
     # auto: Gemini when a key is present, demo AI otherwise (development only).
     llm_mode: Literal["auto", "gemini", "fake"] = "auto"
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-4-hydrogen"
-    gemini_fast_model: str = "gemini-3.8-flash"
+    groq_api_key: str = ""
+    openrouter_api_key: str = ""
+    # Which model does which agent's work, as service:model. See app/llm/roster.py.
+    supervisor_model: str = "gemini:gemini-3.8-flash"
+    researcher_model: str = "gemini:gemini-3.8-flash"
+    strategist_model: str = "gemini:gemini-3.8-flash"
+    creator_model: str = "groq:openai/gpt-oss-120b"
+    seo_model: str = "gemini:gemini-3.5-flash-lite"
+    adapter_model: str = "groq:openai/gpt-oss-20b"
+    reviewer_model: str = "openrouter:openrouter/free"
+    # These stand in when a model above is used up, busy or has no key.
+    gemini_model: str = "gemini-3.8-flash"
+    gemini_fast_model: str = "gemini-3.5-flash-lite"
+    groq_standin_model: str = "openai/gpt-oss-120b"
     # Empty turns image creation off. Google charges for every image, and has no free plan for them.
     gemini_image_model: str = ""
     max_images_per_day: int = 20  # for each brand
@@ -54,6 +66,22 @@ class Settings(BaseSettings):
     s3_secret_key: str = ""
     s3_region: str = "us-east-1"
     max_upload_mb: int = 50
+
+    @field_validator(
+        "supervisor_model",
+        "researcher_model",
+        "strategist_model",
+        "creator_model",
+        "seo_model",
+        "adapter_model",
+        "reviewer_model",
+    )
+    @classmethod
+    def _names_a_service(cls, value: str) -> str:
+        service, _, model = value.partition(":")
+        if service not in ("gemini", "groq", "openrouter") or not model.strip():
+            raise ValueError("Write it as service:model, for example groq:openai/gpt-oss-20b")
+        return value
 
     @model_validator(mode="after")
     def _production_is_explicit(self):

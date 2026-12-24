@@ -44,9 +44,7 @@ def run(llm: MeteredLLM, brand: dict, goal: str, platforms: list[str], links: li
         return result  # nothing was added, so there is nothing to report
 
     material = [{"id": n, **s} for n, s in enumerate(sources)]
-    brief = llm.generate(
-        Prompt("research_extract", EXTRACT, context, untrusted={"sources": material}), ResearchBrief, fast=True
-    )
+    brief = llm.generate(Prompt("research_extract", EXTRACT, context, untrusted={"sources": material}), ResearchBrief)
     findings = []
     for f in brief.findings:
         # The link comes from the team's own list, never from model-written text.

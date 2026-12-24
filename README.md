@@ -50,11 +50,32 @@ docker compose run --rm api python -m app.llm.gemini "https://example.com/your-a
 The check also makes one Tavily search if you set that key. To test image creation too, add `--image`. Google charges for
 that one image.
 
-If a model is not available, change `GEMINI_MODEL` or `GEMINI_FAST_MODEL` in `.env`.
+### One model for each agent
 
-The free plan allows few requests a day for each model, and the campaign page shows about how many a campaign needs. If one
-text model is busy or used up, the app tries the other one once. If both fail, **Try again** continues with the work that
+| Agent | Setting in `.env` | Default |
+|---|---|---|
+| Supervisor | `SUPERVISOR_MODEL` | `gemini:gemini-3.8-flash` |
+| Researcher | `RESEARCHER_MODEL` | `gemini:gemini-3.8-flash` |
+| Strategist | `STRATEGIST_MODEL` | `gemini:gemini-3.8-flash` |
+| Content Creator | `CREATOR_MODEL` | `groq:openai/gpt-oss-120b` |
+| SEO Specialist | `SEO_MODEL` | `gemini:gemini-3.5-flash-lite` |
+| Platform Adapter | `ADAPTER_MODEL` | `groq:openai/gpt-oss-20b` |
+| Reviewer | `REVIEWER_MODEL` | `openrouter:openrouter/free` |
+
+Add `GROQ_API_KEY` and `OPENROUTER_API_KEY` to `.env`. Without them, Gemini does that work. The supervisor's model does
+small jobs, such as style rules and alt text. The order of the steps is fixed, so no model decides it. Reading links and
+images always uses Gemini. This asks each model one tiny question:
+
+```bash
+docker compose run --rm api python -m app.llm.roster
+```
+
+Free plans allow few requests, and the campaign page shows about how many a campaign needs. If a model is busy or used up,
+`GEMINI_MODEL`, `GEMINI_FAST_MODEL` and `GROQ_STANDIN_MODEL` stand in. If all fail, **Try again** continues with the work that
 is already done. Image creation never switches models.
+
+OpenRouter's free models may keep what they are sent or learn from it. The Reviewer sends them the brand profile, the draft
+posts and the research. To avoid that, set `REVIEWER_MODEL=gemini:gemini-3.8-flash`.
 
 On Gemini's free plan, Google may use what you send to improve its products, and people may read it. Turn on billing for
 the Google Cloud project before you add client material.

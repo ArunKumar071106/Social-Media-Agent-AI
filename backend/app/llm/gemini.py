@@ -1,4 +1,4 @@
-"""Google Gemini. Check your key, models and a link with: python -m app.llm.gemini [link] [--image]"""
+"""Google Gemini. Check your key, stand-in models and a link with: python -m app.llm.gemini [link] [--image]"""
 
 import logging
 import random
@@ -17,7 +17,7 @@ from google.genai import errors, types
 from pydantic import BaseModel, ValidationError
 
 from app.config import get_settings
-from app.llm.base import Image, LLMError, Prompt, RequestFailed, T, Usage
+from app.llm.base import Image, LLMError, Prompt, RequestFailed, T, Unavailable, Usage
 
 log = logging.getLogger(__name__)
 
@@ -34,10 +34,6 @@ ANSWER_TIME = 300  # seconds for one request
 QUICK_TIME = 120  # seconds for everything a button does. The web server waits 200, see frontend/next.config.ts
 MIN_TIME = 10  # Google refuses shorter limits
 LONGEST_WAIT = 60  # a longer wait is not worth holding a worker for
-
-
-class _Unavailable(RequestFailed):
-    """This model cannot answer now, but another one might."""
 
 
 def _quota(exc: errors.APIError) -> tuple[bool, bool, bool, float | None]:
@@ -63,29 +59,33 @@ def _next_reset() -> datetime:
 
 
 class GeminiLLM:
-    def __init__(self, client: Any = None, quick: bool = False):
+    def __init__(self, client: Any = None, quick: bool = False, model: str = ""):
         self.settings = get_settings()
+        self.model = model or self.settings.gemini_model
+        # Each model has its own daily limit, so they stand in for each other.
+        self.standins = [self.settings.gemini_fast_model, self.settings.gemini_model]
         # No retries in the client: it would repeat requests that cannot work. See _ask.
         self.client = client or genai.Client(api_key=self.settings.gemini_api_key)
         self.deadline = time.monotonic() + QUICK_TIME if quick else None
-        self.used_up: dict[str, _Unavailable] = {}  # models whose daily limit is reached
+        self.used_up: dict[str, Unavailable] = {}  # models whose daily limit is reached
 
     def _call(self, model: str, contents: Any, **config) -> tuple[Any, Usage]:
-        """Asks the model and, if it is not available, the other text model once."""
-        text_models = (self.settings.gemini_model, self.settings.gemini_fast_model)
+        """Asks the model and, if it is not available, each other text model once."""
         try:
             return self._ask(model, contents, config)
-        except _Unavailable as exc:
+        except Unavailable as exc:
             problem = exc
         # Never for images, because each one costs money.
-        other = next((m for m in text_models if m != model), None) if model in text_models else None
-        if other and (self.deadline is None or self._time_left() > MIN_TIME):
+        others = dict.fromkeys(self.standins) if model in (self.model, *self.standins) else []
+        for other in others:
+            if other == model or (self.deadline is not None and self._time_left() <= MIN_TIME):
+                continue
             log.warning("%s is not available, trying %s", model, other)
             try:
                 return self._ask(other, contents, config, repeat=False)
             except RequestFailed as exc:
                 # A busy model may be back in minutes, so that is the better news than a daily limit.
-                if problem.resets_at and isinstance(exc, _Unavailable):
+                if problem.resets_at and isinstance(exc, Unavailable):
                     problem = exc
         raise problem
 
@@ -105,7 +105,7 @@ class GeminiLLM:
                 problem, wait = self._judge(model, exc, tries)
             except (httpx.TransportError, httpx2.TransportError) as exc:  # the SDK uses either
                 log.warning("Gemini request to %s failed: %s", model, type(exc).__name__)
-                problem = _Unavailable("Gemini did not answer in time. Wait a few minutes, then try again.")
+                problem = Unavailable("Gemini did not answer in time. Wait a few minutes, then try again.")
                 wait = 1 if tries < 2 else None
             if not repeat or wait is None or self._time_left() - wait < MIN_TIME:
                 raise problem
@@ -116,21 +116,21 @@ class GeminiLLM:
         if exc.code == 429:
             daily, free, never, wait = _quota(exc)
             if never:
-                return _Unavailable(f"Your Gemini plan does not include {model}. Turn on billing to use it."), None
+                return Unavailable(f"Your Gemini plan does not include {model}. Turn on billing to use it."), None
             if daily:
                 used = "Today's free Gemini requests are used up." if free else "Today's Gemini limit is reached."
-                self.used_up[model] = _Unavailable(used, _next_reset())
+                self.used_up[model] = Unavailable(used, _next_reset())
                 return self.used_up[model], None
-            busy = _Unavailable(
+            busy = Unavailable(
                 "Gemini is getting too many requests from this key. Wait a few minutes, then try again."
             )
             wait = 10 if wait is None else wait + 1
             return busy, wait if tries < 3 and wait <= LONGEST_WAIT + 1 else None
         if exc.code in (500, 502, 503):
             wait = (3 if self.deadline else 10) * tries + random.random()
-            return _Unavailable("Gemini is busy. Wait a few minutes, then try again."), wait if tries < 3 else None
+            return Unavailable("Gemini is busy. Wait a few minutes, then try again."), wait if tries < 3 else None
         if exc.code in (408, 504):
-            late = _Unavailable("Gemini did not answer in time. Wait a few minutes, then try again.")
+            late = Unavailable("Gemini did not answer in time. Wait a few minutes, then try again.")
             return late, 1 if tries < 2 else None
         return RequestFailed(f"Gemini refused the request ({exc.code}): {exc.message}"), None
 
@@ -147,15 +147,12 @@ class GeminiLLM:
         )
         return response, usage
 
-    def generate(
-        self, prompt: Prompt, schema: type[T], fast: bool = False, image: Image | None = None
-    ) -> tuple[T, Usage]:
-        model = self.settings.gemini_fast_model if fast else self.settings.gemini_model
+    def generate(self, prompt: Prompt, schema: type[T], image: Image | None = None) -> tuple[T, Usage]:
         total, contents, problem = Usage(), prompt.user, ""
         picture = [types.Part.from_bytes(data=image[0], mime_type=image[1])] if image else []
         for _ in range(2):  # the first try, then one repair
             response, usage = self._call(
-                model,
+                self.model,
                 [*picture, contents] if picture else contents,
                 system_instruction=prompt.system,
                 response_mime_type="application/json",
@@ -171,7 +168,7 @@ class GeminiLLM:
                     "Answer again with valid JSON only."
                 )
         log.warning("Unusable output for %s: %s", prompt.task, problem)
-        raise RequestFailed("Gemini gave an answer the app could not use. Try again.")
+        raise Unavailable("Gemini gave an answer the app could not use. Try again.")
 
     def create_image(self, prompt: Prompt, shape: str) -> tuple[bytes, Usage]:
         response, usage = self._call(
@@ -204,7 +201,7 @@ class GeminiLLM:
         total, problem = Usage(), ""
         for ask in OPEN_PAGE:
             response, usage = self._call(
-                self.settings.gemini_model,
+                self.model,
                 f"{prompt.user}\n\n{ask.format(url=url)}",
                 system_instruction=prompt.system,
                 tools=[types.Tool(url_context=types.UrlContext())],

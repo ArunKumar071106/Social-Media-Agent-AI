@@ -24,6 +24,10 @@ class RequestFailed(LLMError):
         self.resets_at = resets_at
 
 
+class Unavailable(RequestFailed):
+    """This model cannot answer now, but another one might."""
+
+
 def explain(exc: Exception, timezone: str) -> str:
     """The message, with the time a daily limit resets for this brand."""
     if resets_at := getattr(exc, "resets_at", None):
@@ -75,9 +79,7 @@ def _dump(value: Any) -> str:
 
 
 class LLM(Protocol):
-    def generate(
-        self, prompt: Prompt, schema: type[T], fast: bool = False, image: Image | None = None
-    ) -> tuple[T, Usage]: ...
+    def generate(self, prompt: Prompt, schema: type[T], image: Image | None = None) -> tuple[T, Usage]: ...
 
     def read_page(self, prompt: Prompt, url: str) -> tuple[str, Usage]:
         """Notes about one page, or an empty text if the page could not be read."""
@@ -88,14 +90,14 @@ class LLM(Protocol):
         ...
 
 
-def get_llm(quick: bool = False) -> LLM:
+def get_llm(agent: str, quick: bool = False) -> LLM:
     """`quick` is for buttons: a person is waiting, so it gives up sooner."""
     from app.config import get_settings
 
     if get_settings().use_gemini:
-        from app.llm.gemini import GeminiLLM
+        from app.llm.roster import TeamLLM
 
-        return GeminiLLM(quick=quick)
+        return TeamLLM(agent, quick)
     from app.llm.fake import FakeLLM
 
     return FakeLLM()

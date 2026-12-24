@@ -34,7 +34,6 @@ def run(llm: MeteredLLM, brand: dict, keywords: list[str], draft: dict, research
                 {"research": research},
             ),
             SkillReview,
-            fast=True,
         )
         for key, skill in SKILLS.items()
     }

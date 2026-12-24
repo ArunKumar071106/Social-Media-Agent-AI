@@ -123,7 +123,7 @@ function Website({ brand }: { brand: Brand }) {
     <div className="space-y-5">
       <Panel>
         <p className="mb-4 text-sm text-muted">
-          Opens up to 10 public pages and checks them against fixed rules. It uses no Gemini requests. The scores show
+          Opens up to 10 public pages and checks them against fixed rules. It uses no AI requests. The scores show
           what to improve. They do not predict rankings.
         </p>
         {can(brand, "editor") && (

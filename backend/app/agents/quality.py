@@ -71,7 +71,6 @@ def run(llm: MeteredLLM, brand: dict, variants: dict[str, dict], research: list[
     review = llm.generate(
         Prompt("qa", INSTRUCTIONS, {"brand": brand, "posts": posts}, {"research": research}),
         QAReview,
-        fast=True,
     )
     for i in review.issues:
         if i.platform in issues:

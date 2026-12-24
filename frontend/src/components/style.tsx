@@ -119,7 +119,7 @@ export function StylePanel({ brand }: { brand: Brand }) {
             </Button>
             <p className="mt-2 text-sm text-muted">
               {data.new_edits
-                ? `${data.new_edits} edited ${data.new_edits === 1 ? "post" : "posts"} to learn from. Uses 1 Gemini request for up to 10 posts.`
+                ? `${data.new_edits} edited ${data.new_edits === 1 ? "post" : "posts"} to learn from. Uses 1 AI request for up to 10 posts.`
                 : "Nothing new to learn from. Edit a post in Review and approve it first."}
             </p>
             <p role="status" className="text-sm">
