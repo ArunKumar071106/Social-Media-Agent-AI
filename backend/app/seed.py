@@ -1,4 +1,4 @@
-"""Creates the CodeDock brand with a clearly marked placeholder profile. Safe to run repeatedly."""
+"""Creates the CodeDock brand, with a clearly marked placeholder profile, if there are no brands yet."""
 
 from sqlalchemy import select
 
@@ -21,8 +21,9 @@ PLACEHOLDER = {
 
 def seed() -> None:
     with SessionLocal() as db:
-        if db.scalar(select(Brand).where(Brand.name == "CodeDock")):
-            print("CodeDock already exists")
+        # Not a check for the name: people may rename or delete CodeDock.
+        if db.scalar(select(Brand.id).limit(1)):
+            print("There is already a brand")
             return
         owner = find_or_create_user(db, get_settings().owner_email)
         org = Organization(name="CodeDock")
